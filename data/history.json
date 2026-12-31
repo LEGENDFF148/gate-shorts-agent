@@ -1,6 +1,17 @@
 {
-  "posted": [],
+  "posted": [
+    {
+      "timestamp_utc": "2026-12-31T10:51:59.833729+00:00",
+      "title": "GATE Stack & Queue Trap! AIR 63 Strategy",
+      "subject": "Data Structures",
+      "mode": "trap",
+      "yt_url": "https://www.youtube.com/shorts/vbSZ0zOPYfo",
+      "ig_url": "https://www.instagram.com/reel/DhnDd_Xom8d/"
+    }
+  ],
   "used_pyq_ids": [],
-  "used_topics": [],
+  "used_topics": [
+    "Data Structures::Stacks & Queues (Infix to Postfix, minimum queues/stacks)"
+  ],
   "used_strategies": []
 }
