@@ -1,11 +1,19 @@
 """Faceless Pro Motion-Graphics 1080x1920 (9:16) Renderer for GATE CSE Shorts & Reels.
 
-Built for high retention (Fireship / ByteByteGo / crisp EdTech style):
-- ZERO repeated static photos — full-screen kinetic typography & animated layouts
-- Distinct layout + vibrant color theme for every scene (hook / question / concept / answer / cta)
-- Auto-drawn animated CS visual elements (node/arrow diagrams, terminal badge, countdown timer, equalizer)
+Built for maximum retention & shares (Fireship / ByteByteGo / crisp EdTech style):
+- ZERO repeated static photos — full-screen kinetic typography & animated CS visuals
+- Frame-0 crisp poster layout (sharp thumbnail on Instagram grid & YouTube Shorts)
+- Series numbering pill ('1-MIN PYQ #1', 'FORMULA CARD #2', 'GATE TRAP #3')
+- Subject-matched animated CS mini-diagrams:
+    * COA / Digital Logic -> Tag | Index | Offset cache bit bar
+    * DS / Algorithms     -> Animated Binary Tree / Heap with glowing traversal
+    * Operating Systems   -> Animated FIFO / LRU memory frame queue
+    * DBMS / TOC / DM     -> Animated mini relation / closure table
+    * Computer Networks   -> Animated Sender -> Router -> Receiver packet flow
+    * Hook / CTA          -> Terminal header dots + pulsing signal wave
 - Borderless viral floating captions (Devanagari + Latin font support)
-- Synthesized numpy SFX (scroll-stop bass drop + crisp cut whooshes)
+- Built-in synthesized SFX (bass drop + cut whoosh + MCQ tick-tick countdown!)
+- Procedural chill ambient lo-fi synth bed (if no custom assets/music/*.mp3 exists)
 - Continuous Ken Burns micro-zoom & scene-cut flashes
 """
 from __future__ import annotations
@@ -29,7 +37,6 @@ MUSIC_DIR = ROOT / "assets" / "music"
 W, H = 1080, 1920
 FPS = 30
 
-# High-contrast modern palettes per scene kind
 THEMES: dict[str, dict] = {
     "hook": {
         "top": (18, 12, 34),
@@ -150,11 +157,6 @@ def _make_particles(count: int = 34) -> list[dict]:
     ]
 
 
-def _ease_out(x: float) -> float:
-    x = max(0.0, min(1.0, x))
-    return 1.0 - (1.0 - x) ** 3
-
-
 def _ease_out_back(x: float) -> float:
     x = max(0.0, min(1.0, x))
     c1 = 1.70158
@@ -199,8 +201,48 @@ def _find_music() -> Path | None:
     return None
 
 
-def _generate_sfx_track(duration: float, timings: list[dict], out_wav: Path) -> Path:
-    """Synthesize punchy bass drops & swipe/pop cut SFX directly with numpy."""
+def _generate_ambient_bed(duration: float, out_wav: Path) -> Path:
+    """Synthesize a soft royalty-free lo-fi ambient synth pad so TTS never sounds dry."""
+    sr = 24000
+    total = max(1, int(duration * sr))
+    t = np.linspace(0, duration, total, endpoint=False, dtype=np.float32)
+
+    # Warm minor-9th chord cycle (every 4 seconds)
+    chords = [
+        (220.0, 261.63, 329.63, 392.0),  # Am7
+        (174.61, 220.0, 261.63, 329.63), # Fmaj7
+        (196.0, 246.94, 293.66, 392.0),  # G6
+        (164.81, 196.0, 246.94, 329.63), # Em7
+    ]
+    buf = np.zeros(total, dtype=np.float32)
+    chord_len = int(4.0 * sr)
+    for start in range(0, total, chord_len):
+        end = min(total, start + chord_len)
+        n = end - start
+        idx = (start // chord_len) % len(chords)
+        seg_t = t[start:end]
+        env = np.sin(np.pi * np.linspace(0, 1, n, dtype=np.float32)) ** 0.45
+        sig = np.zeros(n, dtype=np.float32)
+        for f in chords[idx]:
+            sig += np.sin(2 * np.pi * f * seg_t) * 0.22
+        # Soft lo-fi pulse
+        pulse = 0.72 + 0.28 * np.sin(2 * np.pi * 1.6 * seg_t)
+        buf[start:end] = sig * env * pulse
+
+    # Subtle sub-bass heartbeat at 1.6 Hz
+    sub = np.sin(2 * np.pi * 65.4 * t) * (np.maximum(0.0, np.sin(2 * np.pi * 1.6 * t)) ** 6) * 0.22
+    buf = np.clip((buf + sub) * 0.55, -0.9, 0.9)
+    pcm = (buf * 32767).astype(np.int16)
+    with wave.open(str(out_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
+    return out_wav
+
+
+def _generate_sfx_track(duration: float, timings: list[dict], scenes: list[dict], out_wav: Path) -> Path:
+    """Synthesize bass drops, cut whooshes, AND MCQ tick-tick countdown SFX."""
     sr = 24000
     total = max(1, int(duration * sr))
     buf = np.zeros(total, dtype=np.float32)
@@ -211,18 +253,42 @@ def _generate_sfx_track(duration: float, timings: list[dict], out_wav: Path) -> 
         if pos >= total:
             continue
         if idx == 0:
+            # Scroll-stop bass drop on hook
             n = min(int(0.36 * sr), total - pos)
             t = np.linspace(0, n / sr, n, endpoint=False)
             freq = np.linspace(210, 52, n)
             sig = np.sin(2 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 8.5) * 0.48
             buf[pos : pos + n] += sig
         else:
+            # Snappy swipe/pop on every cut
             n = min(int(0.20 * sr), total - pos)
             t = np.linspace(0, n / sr, n, endpoint=False)
             noise = np.random.default_rng(idx + 63).uniform(-1, 1, n)
             env = np.sin(np.pi * np.linspace(0, 1, n)) ** 1.6
             pop = np.sin(2 * np.pi * np.linspace(580, 190, n) * t) * np.exp(-t * 17)
             buf[pos : pos + n] += (noise * env * 0.12 + pop * 0.30)
+
+        # Crisp tick-tick countdown on question scenes!
+        if idx < len(scenes) and scenes[idx]["kind"] == "question":
+            q_dur = max(1.0, st["duration"])
+            step_s = 0.85
+            tick_t = st["start"] + 0.6
+            tick_i = 0
+            while tick_t < st["end"] - 0.3:
+                tp = int(tick_t * sr)
+                tn = min(int(0.055 * sr), total - tp)
+                if tn > 0:
+                    tt = np.linspace(0, tn / sr, tn, endpoint=False)
+                    tf = 1150 if tick_i % 2 == 0 else 880
+                    buf[tp : tp + tn] += np.sin(2 * np.pi * tf * tt) * np.exp(-tt * 65) * 0.24
+                tick_t += step_s
+                tick_i += 1
+            # Subtle ding just before reveal
+            dp = int((st["start"] + q_dur - 0.22) * sr)
+            dn = min(int(0.2 * sr), total - dp)
+            if 0 <= dp < total and dn > 0:
+                dt = np.linspace(0, dn / sr, dn, endpoint=False)
+                buf[dp : dp + dn] += np.sin(2 * np.pi * 1320 * dt) * np.exp(-dt * 12) * 0.25
 
     buf = np.clip(buf, -0.9, 0.9)
     pcm = (buf * 32767).astype(np.int16)
@@ -234,7 +300,7 @@ def _generate_sfx_track(duration: float, timings: list[dict], out_wav: Path) -> 
     return out_wav
 
 
-def _draw_animated_cs_diagram(
+def _draw_subject_diagram(
     d: ImageDraw.ImageDraw,
     x0: int,
     y0: int,
@@ -244,52 +310,117 @@ def _draw_animated_cs_diagram(
     accent2: tuple[int, int, int],
     t: float,
     kind: str,
+    subject: str,
+    font: ImageFont.FreeTypeFont,
 ) -> None:
-    """Draw a crisp animated CS node-graph / flow diagram (no external images needed)."""
-    d.rounded_rectangle((x0, y0, x1, y1), radius=28, fill=(8, 12, 24, 195), outline=accent + (110,), width=2)
+    """Draw a crisp animated CS diagram matched to the video's subject."""
+    d.rounded_rectangle((x0, y0, x1, y1), radius=26, fill=(8, 12, 24, 210), outline=accent + (125,), width=2)
     cy = (y0 + y1) // 2
     cx = (x0 + x1) // 2
+    subj = (subject or "").lower()
 
     if kind in ("hook", "cta"):
-        # Minimal terminal header dots + pulsing signal wave
         for di, col in enumerate(((248, 113, 113), (250, 204, 21), (52, 211, 153))):
-            d.ellipse((x0 + 28 + di * 30, y0 + 24, x0 + 48 + di * 30, y0 + 44), fill=col)
+            d.ellipse((x0 + 28 + di * 28, y0 + 22, x0 + 46 + di * 28, y0 + 40), fill=col)
         pts = []
         steps = 44
         span_w = (x1 - x0) - 80
         for i in range(steps):
             px = x0 + 40 + int(span_w * (i / (steps - 1)))
-            py = cy + 12 + int(math.sin(t * 5.2 + i * 0.42) * 34 * math.sin(math.pi * i / (steps - 1)))
+            py = cy + 12 + int(math.sin(t * 5.2 + i * 0.42) * 32 * math.sin(math.pi * i / (steps - 1)))
             pts.append((px, py))
         if len(pts) > 1:
             d.line(pts, fill=accent + (235,), width=6)
         return
 
-    # Animated 4-node flow graph (concept / trap / answer / question)
-    nodes = [
-        (x0 + 110, cy),
-        (cx - 110, cy - 42),
-        (cx + 110, cy + 42),
-        (x1 - 110, cy),
-    ]
-    # Connecting edges with traveling pulse dot
-    for i in range(len(nodes) - 1):
-        ax, ay = nodes[i]
-        bx, by = nodes[i + 1]
-        d.line([(ax, ay), (bx, by)], fill=accent + (120,), width=5)
-        u = (t * 0.9 + i * 0.35) % 1.0
-        px = ax + (bx - ax) * u
-        py = ay + (by - ay) * u
-        d.ellipse((px - 9, py - 9, px + 9, py + 9), fill=accent2 + (255,))
+    # 1. COA / Digital Logic -> Tag | Index | Offset cache/bit bar
+    if any(k in subj for k in ("coa", "architecture", "digital", "logic", "cache")):
+        parts = [("TAG", 0.42, accent), ("INDEX", 0.31, accent2), ("OFFSET", 0.27, (250, 204, 21))]
+        active_idx = int(t * 1.4) % 3
+        total_w = x1 - x0 - 64
+        bx = x0 + 32
+        by0, by1 = cy - 38, cy + 38
+        for i, (label, frac, col) in enumerate(parts):
+            bw = int(total_w * frac) - 8
+            fill_a = 180 if i == active_idx else 48
+            txt_c = (10, 14, 28) if i == active_idx else col
+            d.rounded_rectangle((bx, by0, bx + bw, by1), radius=14, fill=col + (fill_a,), outline=col + (245,), width=3)
+            lb = d.textbbox((0, 0), label, font=font)
+            d.text((bx + (bw - (lb[2] - lb[0])) // 2, by0 + 21), label, font=font, fill=txt_c)
+            bx += bw + 12
+        return
 
-    labels = ["IN", "STEP", "RULE", "OUT"]
-    for i, (nx, ny) in enumerate(nodes):
-        pulse = 4 * math.sin(t * 4.5 + i * 1.1)
-        r = int(34 + pulse)
-        col = accent2 if i == len(nodes) - 1 else accent
-        d.ellipse((nx - r, ny - r, nx + r, ny + r), fill=(12, 18, 34, 255), outline=col + (255,), width=4)
-        # Inner core dot
-        d.ellipse((nx - 8, ny - 8, nx + 8, ny + 8), fill=col + (255,))
+    # 2. Data Structures / Algorithms -> Animated Binary Tree / Heap
+    if any(k in subj for k in ("data structure", "algorithm", "tree", "heap", "algo")):
+        nodes = [
+            (cx, y0 + 44),
+            (cx - 170, cy + 10),
+            (cx + 170, cy + 10),
+            (cx - 260, y1 - 38),
+            (cx - 80, y1 - 38),
+            (cx + 80, y1 - 38),
+            (cx + 260, y1 - 38),
+        ]
+        edges = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 5), (2, 6)]
+        for a, b in edges:
+            d.line([nodes[a], nodes[b]], fill=accent + (135,), width=4)
+        active = int(t * 2.1) % len(nodes)
+        for i, (nx, ny) in enumerate(nodes):
+            col = accent2 if i == active else accent
+            r = 24 if i == active else 18
+            d.ellipse((nx - r, ny - r, nx + r, ny + r), fill=(12, 18, 34, 255), outline=col + (255,), width=4)
+            if i == active:
+                d.ellipse((nx - 8, ny - 8, nx + 8, ny + 8), fill=col + (255,))
+        return
+
+    # 3. Operating Systems -> Animated FIFO / LRU Frame Queue
+    if any(k in subj for k in ("operating", "os", "scheduling", "paging", "deadlock")):
+        labels = ["P1", "P2", "P3", "P4", "P5"]
+        slot_w = 104
+        gap = 18
+        total_w = len(labels) * slot_w + (len(labels) - 1) * gap
+        sx = cx - total_w // 2
+        active = int(t * 1.8) % len(labels)
+        for i, lbl in enumerate(labels):
+            col = accent2 if i == active else accent
+            bx = sx + i * (slot_w + gap)
+            y_shift = -10 if i == active else 0
+            d.rounded_rectangle(
+                (bx, cy - 36 + y_shift, bx + slot_w, cy + 36 + y_shift),
+                radius=14,
+                fill=col + (165 if i == active else 45),
+                outline=col + (245,),
+                width=3,
+            )
+            lb = d.textbbox((0, 0), lbl, font=font)
+            d.text((bx + (slot_w - (lb[2] - lb[0])) // 2, cy - 16 + y_shift), lbl, font=font, fill=(10, 14, 28) if i == active else TEXT_MAIN)
+        return
+
+    # 4. Computer Networks -> Animated Sender -> Router -> Receiver Packet Flow
+    if any(k in subj for k in ("network", "cn", "tcp", "ip", "routing")):
+        pts = [(x0 + 110, cy), (cx, cy), (x1 - 110, cy)]
+        d.line([pts[0], pts[2]], fill=accent + (120,), width=5)
+        u = (t * 0.85) % 1.0
+        px = pts[0][0] + (pts[2][0] - pts[0][0]) * u
+        d.rounded_rectangle((px - 18, cy - 12, px + 18, cy + 12), radius=6, fill=accent2 + (255,))
+        for lbl, (nx, ny) in zip(("HOST", "RTR", "DST"), pts):
+            d.rounded_rectangle((nx - 52, cy - 34, nx + 52, cy + 34), radius=14, fill=(12, 18, 34, 255), outline=accent + (245,), width=3)
+            lb = d.textbbox((0, 0), lbl, font=font)
+            d.text((nx - (lb[2] - lb[0]) // 2, cy - 15), lbl, font=font, fill=TEXT_MAIN)
+        return
+
+    # 5. DBMS / TOC / Compiler / Discrete Math -> Mini Truth / Closure Grid
+    cols, rows = 4, 3
+    cell_w = (x1 - x0 - 96) // cols
+    cell_h = (y1 - y0 - 44) // rows
+    active_r = int(t * 1.5) % rows
+    for r in range(rows):
+        for c in range(cols):
+            rx0 = x0 + 48 + c * cell_w
+            ry0 = y0 + 22 + r * cell_h
+            col = accent2 if r == active_r else accent
+            fill_a = 95 if r == active_r else 26
+            d.rounded_rectangle((rx0 + 4, ry0 + 3, rx0 + cell_w - 4, ry0 + cell_h - 3), radius=8, fill=col + (fill_a,), outline=col + (175,), width=2)
 
 
 def _draw_audio_bars(
@@ -301,7 +432,6 @@ def _draw_audio_bars(
     accent: tuple[int, int, int],
     accent2: tuple[int, int, int],
 ) -> None:
-    """Vibrant bottom audio equalizer bars synced to voiceover energy."""
     num_bars = 26
     bar_w = 14
     gap = 12
@@ -324,25 +454,33 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
     timings = tts_data["scene_timings"]
     words = tts_data["words"]
     scenes = plan["scenes"]
+    subject = plan.get("subject", "GATE CSE")
+    series_label = plan.get("series_label", "")
 
     theme_bgs = {k: _make_theme_bg(v) for k, v in THEMES.items()}
     particles = _make_particles(34)
 
-    f_tag = _load_font(28, bold=True)
-    f_badge = _load_font(32, bold=True)
+    f_tag = _load_font(27, bold=True)
+    f_badge = _load_font(31, bold=True)
     f_hook = _load_font(74, bold=True)
     f_heading = _load_font(62, bold=True)
     f_body = _load_font(42, bold=False)
     f_bullet = _load_font(40, bold=True)
     f_pill = _load_font(36, bold=True)
+    f_diag = _load_font(26, bold=True)
     f_cta = _load_font(46, bold=True)
     f_cap = _load_caption_font(58)
     f_cap_pop = _load_caption_font(68)
 
     creator_tag = os.getenv("CREATOR_TAG", "AIR 63 • GATE CSE").strip() or "AIR 63 • GATE CSE"
+    header_text = f"{creator_tag}  •  {series_label}" if series_label else creator_tag
     handle = os.getenv("CHANNEL_HANDLE", "@air_63_gate_cse").strip() or "@air_63_gate_cse"
+
     music = _find_music()
-    sfx_wav = _generate_sfx_track(duration, timings, out_mp4.parent / "sfx.wav")
+    if music is None:
+        music = _generate_ambient_bed(duration, out_mp4.parent / "ambient_bed.wav")
+
+    sfx_wav = _generate_sfx_track(duration, timings, scenes, out_mp4.parent / "sfx.wav")
     ffmpeg = _get_ffmpeg()
 
     cmd = [
@@ -355,26 +493,12 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
         "-i", "pipe:0",
         "-i", str(tts_data["audio_path"]),
         "-i", str(sfx_wav),
-    ]
-
-    if music:
-        cmd += [
-            "-stream_loop", "-1",
-            "-i", str(music),
-            "-filter_complex",
-            "[2:a]volume=0.58[sfx];[3:a]volume=0.08[bg];[1:a][sfx][bg]amix=inputs=3:duration=first:dropout_transition=2[aout]",
-            "-map", "0:v",
-            "-map", "[aout]",
-        ]
-    else:
-        cmd += [
-            "-filter_complex",
-            "[2:a]volume=0.58[sfx];[1:a][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout]",
-            "-map", "0:v",
-            "-map", "[aout]",
-        ]
-
-    cmd += [
+        "-stream_loop", "-1",
+        "-i", str(music),
+        "-filter_complex",
+        "[2:a]volume=0.58[sfx];[3:a]volume=0.07[bg];[1:a][sfx][bg]amix=inputs=3:duration=first:dropout_transition=2[aout]",
+        "-map", "0:v",
+        "-map", "[aout]",
         "-c:v", "libx264",
         "-preset", "veryfast",
         "-crf", "21",
@@ -394,7 +518,6 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             t = frame_idx / FPS
             amp = env[frame_idx] if frame_idx < len(env) else 0.0
 
-            # Active scene lookup
             sc_idx = len(timings) - 1
             for st in timings:
                 if st["start"] <= t <= st["end"]:
@@ -408,11 +531,13 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             theme = THEMES.get(kind, THEMES["concept"])
             accent = theme["accent"]
             accent2 = theme["accent2"]
-            enter = _ease_out_back(local_t / 0.34)
 
-            # Impact camera shake on hook/trap cuts
+            # Frame 0 = crisp standalone poster (zero mid-slide blur for IG/YT grid!)
+            is_poster_frame = frame_idx == 0
+            enter = 1.0 if is_poster_frame else _ease_out_back(local_t / 0.34)
+
             shake_x = shake_y = 0
-            if kind in ("hook", "trap", "warning") and local_t < 0.24:
+            if not is_poster_frame and kind in ("hook", "trap", "warning") and local_t < 0.24:
                 decay = 1.0 - local_t / 0.24
                 shake_x = int(math.sin(local_t * 95) * 16 * decay)
                 shake_y = int(math.cos(local_t * 82) * 12 * decay)
@@ -446,16 +571,17 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             d.rectangle((0, 0, W, 16), fill=(25, 34, 56, 255))
             d.rectangle((0, 0, int(W * prog), 16), fill=accent + (255,))
 
-            # Top creator branding pill + subject indicator
+            # Top branding + series episode pill
+            hb_top = d.textbbox((0, 0), header_text, font=f_tag)
+            pill_w = min(W - 120, hb_top[2] - hb_top[0] + 68)
             d.rounded_rectangle(
-                (W // 2 - 225, 62, W // 2 + 225, 128),
+                (W // 2 - pill_w // 2, 62, W // 2 + pill_w // 2, 128),
                 radius=33,
-                fill=(10, 14, 28, 232),
+                fill=(10, 14, 28, 236),
                 outline=accent + (235,),
                 width=3,
             )
-            tb = d.textbbox((0, 0), creator_tag, font=f_tag)
-            d.text(((W - (tb[2] - tb[0])) // 2, 79), creator_tag, font=f_tag, fill=TEXT_MAIN)
+            d.text(((W - (hb_top[2] - hb_top[0])) // 2, 79), header_text, font=f_tag, fill=TEXT_MAIN)
 
             # Main dynamic card bounds
             slide_y = int((1.0 - min(1.0, enter)) * 90)
@@ -464,7 +590,6 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             ct = 188 + slide_y + shake_y
             cb = 1140 + slide_y + shake_y
 
-            # Card with glowing energy border
             if amp > 0.22:
                 d.rounded_rectangle(
                     (cl - 5, ct - 5, cr + 5, cb + 5),
@@ -480,6 +605,10 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             bw = bb[2] - bb[0] + 64
             d.rounded_rectangle((cl + 48, ct + 44, cl + 48 + bw, ct + 108), radius=24, fill=accent + (255,))
             d.text((cl + 80, ct + 57), badge, font=f_badge, fill=(10, 14, 28))
+
+            # Subject tag on top-right inside card
+            sb = d.textbbox((0, 0), subject.upper()[:18], font=f_diag)
+            d.text((cr - 48 - (sb[2] - sb[0]), ct + 62), subject.upper()[:18], font=f_diag, fill=accent2)
 
             # Scene-specific layout typography
             cy = ct + 148
@@ -501,7 +630,6 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                     for line in _wrap_text(scene["body"], width=32):
                         d.text((cl + 48, cy), line, font=f_body, fill=TEXT_MUTED)
                         cy += 56
-                # Big action tiles
                 cy += 34
                 tile_w = (cr - cl - 136) // 3
                 for ti, label in enumerate(("SAVE", "SHARE", "FOLLOW")):
@@ -524,9 +652,9 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                     cy += 26
                     for bi, bullet in enumerate(scene["bullets"]):
                         appear_t = 0.20 + bi * 0.24
-                        if local_t < appear_t:
+                        if not is_poster_frame and local_t < appear_t:
                             continue
-                        b_enter = _ease_out_back((local_t - appear_t) / 0.26)
+                        b_enter = 1.0 if is_poster_frame else _ease_out_back((local_t - appear_t) / 0.26)
                         bx = cl + 48 + int((1.0 - min(1.0, b_enter)) * 75)
                         bh = 86
                         d.rounded_rectangle(
@@ -540,12 +668,12 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                         d.text((bx + 28, cy + 19), b_lines[0], font=f_bullet, fill=TEXT_MAIN)
                         cy += bh + 18
 
-            # Animated CS visual element inside bottom area of card (when space permits)
+            # Subject-matched animated CS mini-diagram
             if cy < cb - 270:
-                diag_top = max(cy + 26, cb - 290)
+                diag_top = max(cy + 24, cb - 292)
                 diag_bot = cb - 130
-                if diag_bot - diag_top >= 110:
-                    _draw_animated_cs_diagram(d, cl + 48, diag_top, cr - 48, diag_bot, accent, accent2, t, kind)
+                if diag_bot - diag_top >= 112:
+                    _draw_subject_diagram(d, cl + 48, diag_top, cr - 48, diag_bot, accent, accent2, t, kind, subject, f_diag)
 
             # Highlight pill
             if scene["highlight"]:
@@ -565,18 +693,19 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                 d.rounded_rectangle((bl, by, br, by + 14), radius=7, fill=(40, 52, 82, 255))
                 d.rounded_rectangle((bl, by, bl + int((br - bl) * rem), by + 14), radius=7, fill=(250, 204, 21, 255))
 
-            # Subtle continuous Ken Burns micro-zoom across the whole frame
-            kb_scale = 1.0 + 0.032 * min(1.0, local_t / scene_dur)
-            if kb_scale > 1.004:
-                nw, nh = int(W * kb_scale), int(H * kb_scale)
-                zoomed = frame.resize((nw, nh), Image.Resampling.BILINEAR)
-                ox, oy = (nw - W) // 2, (nh - H) // 2
-                frame = zoomed.crop((ox, oy, ox + W, oy + H))
-                d = ImageDraw.Draw(frame)
+            # Subtle continuous Ken Burns micro-zoom (skip on poster frame 0)
+            if not is_poster_frame:
+                kb_scale = 1.0 + 0.032 * min(1.0, local_t / scene_dur)
+                if kb_scale > 1.004:
+                    nw, nh = int(W * kb_scale), int(H * kb_scale)
+                    zoomed = frame.resize((nw, nh), Image.Resampling.BILINEAR)
+                    ox, oy = (nw - W) // 2, (nh - H) // 2
+                    frame = zoomed.crop((ox, oy, ox + W, oy + H))
+                    d = ImageDraw.Draw(frame)
 
             # Borderless flashy viral floating captions (Devanagari + English crisp!)
             chunk_words, active_i = _current_caption_chunk(words, t, window=3)
-            if chunk_words:
+            if chunk_words and not is_poster_frame:
                 cap_y = 1280
                 total_w = 0
                 metrics = []

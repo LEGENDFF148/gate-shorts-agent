@@ -25,54 +25,102 @@ def save_json(path: Path, data: Any) -> None:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
+def _load_subject_multipliers() -> dict[str, float]:
+    """Read optional analytics-driven topic multipliers from data/weights.json."""
+    wpath = DATA_DIR / "weights.json"
+    if not wpath.exists():
+        return {}
+    try:
+        data = load_json(wpath)
+        return {k: float(v) for k, v in data.get("subject_multipliers", {}).items()}
+    except Exception:
+        return {}
+
+
+def _next_series_label(mode: str, history: dict) -> str:
+    """Compute recurring series episode number (e.g. 'GATE TRAP #4')."""
+    posted = history.get("posted", [])
+    count = sum(1 for item in posted if item.get("mode") == mode) + 1
+    labels = {
+        "pyq": f"1-MIN PYQ #{count}",
+        "concept": f"FORMULA CARD #{count}",
+        "trap": f"GATE TRAP #{count}",
+        "strategy": f"AIR 63 TIP #{count}",
+    }
+    return labels.get(mode, f"GATE CSE #{count}")
+
+
+def _weighted_topic_choice(syllabus: dict, used_topics: set[str], multipliers: dict[str, float]) -> tuple[str, str, str]:
+    candidates = []
+    for s in syllabus["subjects"]:
+        mult = max(0.5, min(3.0, multipliers.get(s["name"], 1.0)))
+        w = max(1, int(round(s["weight"] * mult)))
+        for t in s["topics"]:
+            key = f"{s['name']}::{t}"
+            if key not in used_topics:
+                candidates.extend([(s["name"], t, key)] * w)
+    if not candidates:
+        for s in syllabus["subjects"]:
+            for t in s["topics"]:
+                candidates.extend([(s["name"], t, f"{s['name']}::{t}")] * s["weight"])
+    return random.choice(candidates)
+
+
 def pick_seed(slot: str, history: dict) -> dict:
-    """Pick the next unused item based on slot ('morning' or 'evening')."""
+    """Pick the next unused item based on slot ('morning', 'afternoon', or 'evening')."""
     syllabus = load_json(DATA_DIR / "syllabus.json")
     pyqs = load_json(DATA_DIR / "pyq_bank.json")
+    multipliers = _load_subject_multipliers()
+    used_topics = set(history.get("used_topics", []))
 
     if slot == "morning":
         used_ids = set(history.get("used_pyq_ids", []))
         available_pyqs = [p for p in pyqs if p["id"] not in used_ids]
-        if available_pyqs and random.random() < 0.65:
+        if available_pyqs:
             item = random.choice(available_pyqs)
-            return {"mode": "pyq", "pyq": item}
+            return {
+                "mode": "pyq",
+                "pyq": item,
+                "series_label": _next_series_label("pyq", history),
+            }
+        subj, topic, key = _weighted_topic_choice(syllabus, used_topics, multipliers)
+        return {
+            "mode": "concept",
+            "subject": subj,
+            "topic": topic,
+            "topic_key": key,
+            "series_label": _next_series_label("concept", history),
+        }
 
-        # Otherwise generate a Concept / Formula Card from syllabus
-        used_topics = set(history.get("used_topics", []))
-        weighted_topics = []
-        for s in syllabus["subjects"]:
-            for t in s["topics"]:
-                key = f"{s['name']}::{t}"
-                if key not in used_topics:
-                    weighted_topics.extend([(s["name"], t, key)] * s["weight"])
-        if not weighted_topics:
-            history["used_topics"] = []
-            for s in syllabus["subjects"]:
-                for t in s["topics"]:
-                    weighted_topics.extend([(s["name"], t, f"{s['name']}::{t}")] * s["weight"])
-        subj, topic, key = random.choice(weighted_topics)
-        return {"mode": "concept", "subject": subj, "topic": topic, "topic_key": key}
+    if slot == "afternoon":
+        subj, topic, key = _weighted_topic_choice(syllabus, used_topics, multipliers)
+        return {
+            "mode": "concept",
+            "subject": subj,
+            "topic": topic,
+            "topic_key": key,
+            "series_label": _next_series_label("concept", history),
+        }
 
     # Evening slot: Common Trap or AIR 63 Strategy Tip
     used_strats = set(history.get("used_strategies", []))
     available_strats = [s for s in syllabus["strategies"] if s not in used_strats]
-    if available_strats and random.random() < 0.5:
+    if available_strats and random.random() < 0.45:
         strat = random.choice(available_strats)
-        return {"mode": "strategy", "strategy": strat}
+        return {
+            "mode": "strategy",
+            "strategy": strat,
+            "series_label": _next_series_label("strategy", history),
+        }
 
-    used_topics = set(history.get("used_topics", []))
-    trap_candidates = []
-    for s in syllabus["subjects"]:
-        for t in s["topics"]:
-            key = f"{s['name']}::{t}"
-            if key not in used_topics:
-                trap_candidates.extend([(s["name"], t, key)] * s["weight"])
-    if not trap_candidates:
-        s = random.choice(syllabus["subjects"])
-        t = random.choice(s["topics"])
-        trap_candidates = [(s["name"], t, f"{s['name']}::{t}")]
-    subj, topic, key = random.choice(trap_candidates)
-    return {"mode": "trap", "subject": subj, "topic": topic, "topic_key": key}
+    subj, topic, key = _weighted_topic_choice(syllabus, used_topics, multipliers)
+    return {
+        "mode": "trap",
+        "subject": subj,
+        "topic": topic,
+        "topic_key": key,
+        "series_label": _next_series_label("trap", history),
+    }
 
 
 def _extract_json(text: str) -> dict:
@@ -95,6 +143,8 @@ def _normalize_plan(plan: dict, seed: dict) -> dict:
     plan.setdefault("tags", ["GATE CSE", "GATE", "CSE", "Computer Science", "Shorts"])
     plan.setdefault("subject", seed.get("subject") or seed.get("pyq", {}).get("subject", "GATE CSE"))
     plan.setdefault("mode", seed["mode"])
+    plan.setdefault("series_label", seed.get("series_label", "GATE CSE"))
+    plan.setdefault("pinned_comment", "")
 
     scenes = plan.get("scenes", [])
     clean_scenes = []
@@ -126,6 +176,7 @@ def build_demo_plan(slot: str) -> dict:
     if slot == "morning":
         seed = {
             "mode": "pyq",
+            "series_label": "1-MIN PYQ #1",
             "pyq": {
                 "id": "demo_os_belady",
                 "subject": "Operating Systems",
@@ -133,28 +184,32 @@ def build_demo_plan(slot: str) -> dict:
             },
         }
         return _normalize_plan({
-            "title": "Belady's Anomaly Trap in 40 Seconds! | GATE CSE",
+            "title": "Belady's Anomaly Trap! 92% Students Get This Wrong | GATE CSE",
             "caption": (
-                "90% students confuse FIFO vs LRU on Belady's Anomaly! "
-                "Save this before your next mock test.\n\n"
-                "#GATECSE #OperatingSystems #GATE #Shorts"
+                "92% students confuse FIFO vs LRU on Belady's Anomaly! "
+                "Comment A/B/C/D before the timer hits zero.\n\n"
+                "#GATECSE #OperatingSystems #GATE #GATE2027 #Shorts #CS"
             ),
             "tags": ["GATE CSE", "Operating Systems", "Belady's Anomaly", "GATE PYQ", "Shorts"],
             "subject": "Operating Systems",
+            "pinned_comment": (
+                "Quick Rule: Stack algorithms (LRU, Optimal) NEVER show Belady's Anomaly.\n"
+                "Bonus: Does MRU satisfy the inclusion property? Reply below!"
+            ),
             "scenes": [
                 {
                     "kind": "hook",
-                    "badge": "AIR 63 • GATE CSE",
-                    "heading": "Ye 2-Mark OS Trap\n90% Students Galat Karte Hain!",
+                    "badge": "92% MISS THIS",
+                    "heading": "Ye 2-Mark OS Trap\n92% Galat Karte Hain!",
                     "body": "Frames badhane par page faults BADH sakte hain?",
                     "bullets": [],
-                    "highlight": "BELADY'S ANOMALY",
+                    "highlight": "-2.66 MARKS TRAP",
                     "pose": "smug",
-                    "voiceover": "Wait! Agar memory frames badha dein, toh kya page faults badh sakte hain? GATE mein yeh classic 2-mark trap hai.",
+                    "voiceover": "रुको! अगर memory frames बढ़ा दें, तो क्या page faults बढ़ सकते हैं? GATE में यही trap सीधे दो marks उड़ा देता है।",
                 },
                 {
                     "kind": "question",
-                    "badge": "OPERATING SYSTEMS",
+                    "badge": "COMMENT A / B / C / D",
                     "heading": "Which algorithm(s) suffer from Belady's Anomaly?",
                     "body": "",
                     "bullets": [
@@ -163,42 +218,116 @@ def build_demo_plan(slot: str) -> dict:
                         "C) FIFO",
                         "D) Both FIFO & LRU",
                     ],
-                    "highlight": "Pick fast — 3 seconds!",
+                    "highlight": "Comment A/B/C/D fast!",
                     "pose": "thinking",
-                    "voiceover": "Question dekho: Belady's Anomaly kis page replacement algorithm mein hoti hai? Option A LRU, B Optimal, C FIFO, ya D both FIFO and LRU?",
+                    "voiceover": "जल्दी comment में अपना answer लिखो। Belady's Anomaly किस algorithm में होती है? A, B, C, या D?",
                 },
                 {
                     "kind": "answer",
-                    "badge": "CORRECT ANSWER",
+                    "badge": "EXACT ANSWER",
                     "heading": "Answer: C) FIFO",
-                    "body": "LRU aur Optimal stack algorithms hain. Woh inclusion property follow karte hain!",
+                    "body": "LRU aur Optimal stack algorithms hain — inclusion property follow karte hain!",
                     "bullets": [
                         "FIFO = Non-stack (Anomaly YES)",
                         "LRU & Optimal = Stack (Anomaly NO)",
                     ],
-                    "highlight": "100% Exam Guaranteed Rule",
+                    "highlight": "100% Exam Rule",
                     "pose": "pointing",
-                    "voiceover": "Correct answer hai C, FIFO! Kyunki LRU aur Optimal stack algorithms hain jo inclusion property follow karte hain — unmein frames badhane se faults kabhi nahi badhte.",
+                    "voiceover": "सही जवाब है C, FIFO! क्योंकि LRU और Optimal stack algorithms हैं — उनमें frames बढ़ाने से page faults कभी नहीं बढ़ते।",
                 },
                 {
                     "kind": "cta",
-                    "badge": "SAVE & FOLLOW",
-                    "heading": "Next Reel: Banker's Algorithm\nShortcut Trick!",
-                    "body": "Daily 8 AM & 7 PM GATE CSE Shorts.",
+                    "badge": "SAVE & LOOP",
+                    "heading": "Save Before Your\nNext Mock Test!",
+                    "body": "Tag a friend who still confuses FIFO & LRU.",
                     "bullets": [],
                     "highlight": "Follow for AIR 63 notes",
                     "pose": "smug",
-                    "voiceover": "Is trick ko save kar lo aur follow karo, kyunki roz subah aur shaam milengi aisi hi AIR 63 shortcuts!",
+                    "voiceover": "इसे save कर लो और दोस्त को tag करो। क्योंकि ये सवाल फिर आने वाला है, तो अब एक बार फिर से सुनो...",
                 },
             ],
         }, seed)
 
-    seed = {"mode": "trap", "subject": "Algorithms", "topic": "Dijkstra negative weight trap"}
+    if slot == "afternoon":
+        seed = {
+            "mode": "concept",
+            "series_label": "FORMULA CARD #1",
+            "subject": "COA",
+            "topic": "Cache Mapping (Tag, Index, Offset bits)",
+        }
+        return _normalize_plan({
+            "title": "Cache Tag-Index-Offset Trick in 30s! | GATE CSE COA",
+            "caption": (
+                "Stop wasting 3 minutes on cache mapping questions! Save this 1-line breakdown.\n\n"
+                "#GATECSE #COA #ComputerArchitecture #GATE2027 #Shorts"
+            ),
+            "tags": ["GATE CSE", "COA", "Cache Mapping", "GATE Formulas", "Shorts"],
+            "subject": "COA",
+            "pinned_comment": "Formula: Physical Address Bits = Tag + Index + Block Offset. Try a 4-way set associative example in replies!",
+            "scenes": [
+                {
+                    "kind": "hook",
+                    "badge": "FORMULA CARD",
+                    "heading": "Cache Mapping ke\n2 Marks 10 Second Mein!",
+                    "body": "Tag + Index + Offset = Physical Address.",
+                    "bullets": [],
+                    "highlight": "HIGH WEIGHTAGE COA",
+                    "pose": "pointing",
+                    "voiceover": "रुको! Cache mapping के numerical में time waste करना बंद करो, क्योंकि सिर्फ तीन numbers से answer निकलता है।",
+                },
+                {
+                    "kind": "concept",
+                    "badge": "THE 3-PART SPLIT",
+                    "heading": "Split Physical Address",
+                    "body": "Hamesha RIGHT se LEFT calculate karo — zero confusion!",
+                    "bullets": [
+                        "Offset = log2(Block Size)",
+                        "Index = log2(Number of Sets)",
+                        "Tag = Total Bits - Index - Offset",
+                    ],
+                    "highlight": "Right -> Left Rule",
+                    "pose": "pointing",
+                    "voiceover": "हमेशा right से left चलो। पहले Block Offset निकालो, फिर Sets से Index, और जो बच जाए वही तुम्हारा Tag bits है।",
+                },
+                {
+                    "kind": "answer",
+                    "badge": "SHORTCUT CHECK",
+                    "heading": "Direct vs Set-Associative",
+                    "body": "Direct mapped bas 1-way set associative hi hai!",
+                    "bullets": [
+                        "Direct: Sets = Cache Blocks",
+                        "K-way: Sets = Blocks / K",
+                        "Fully Assoc: Index = 0 bits",
+                    ],
+                    "highlight": "Screenshot This!",
+                    "pose": "smug",
+                    "voiceover": "याद रखो, direct mapped में K equal 1 होता है, और fully associative में index bits zero होते हैं।",
+                },
+                {
+                    "kind": "cta",
+                    "badge": "SAVE FOR REVISION",
+                    "heading": "Comment: Offset bits\nfor 64B Block?",
+                    "body": "Daily 3x GATE CSE Shorts by AIR 63.",
+                    "bullets": [],
+                    "highlight": "Save • Share • Follow",
+                    "pose": "smug",
+                    "voiceover": "Comment में बताओ 64 byte block के लिए offset bits कितने होंगे, और save कर लो revision के लिए!",
+                },
+            ],
+        }, seed)
+
+    seed = {
+        "mode": "trap",
+        "series_label": "GATE TRAP #1",
+        "subject": "Algorithms",
+        "topic": "Dijkstra negative weight trap",
+    }
     return _normalize_plan({
         "title": "Why Dijkstra Fails on Negative Weights | AIR 63 Trap",
         "caption": "Never apply Dijkstra blindly when weights are negative! #GATECSE #Algorithms #Shorts",
         "tags": ["GATE CSE", "Algorithms", "Dijkstra", "GATE Tips", "Shorts"],
         "subject": "Algorithms",
+        "pinned_comment": "Dijkstra = O((V+E) log V) [no negative edges]. Bellman-Ford = O(V*E) [handles negative edges & detects negative cycles].",
         "scenes": [
             {
                 "kind": "hook",
@@ -208,7 +337,7 @@ def build_demo_plan(slot: str) -> dict:
                 "bullets": [],
                 "highlight": "GREEDY TRAP",
                 "pose": "warning",
-                "voiceover": "Agar exam mein negative edge weight dikhe aur tumne Dijkstra laga diya, toh seedha do marks gaye!",
+                "voiceover": "रुको! अगर exam में negative edge weight दिखे और तुमने Dijkstra लगा दिया, तो सीधे दो marks गए!",
             },
             {
                 "kind": "concept",
@@ -222,17 +351,17 @@ def build_demo_plan(slot: str) -> dict:
                 ],
                 "highlight": "Bellman-Ford = O(V * E)",
                 "pose": "pointing",
-                "voiceover": "Reason simple hai: Dijkstra greedy hai. Ek baar node pop karke finalize kar diya toh baad ka negative edge us distance ko aur kam nahi kar sakta. Isliye wahan Bellman-Ford use karo.",
+                "voiceover": "Reason simple है, Dijkstra greedy है। एक बार node finalize हुआ तो बाद का negative edge उसे छोटा नहीं कर सकता, इसलिए Bellman-Ford लगाओ।",
             },
             {
                 "kind": "cta",
                 "badge": "DAILY GATE PREP",
                 "heading": "Comment: Bellman-Ford\nki time complexity?",
-                "body": "Kal subah 8 AM naya PYQ milta hai!",
+                "body": "Kal subah 7:30 AM naya PYQ milta hai!",
                 "bullets": [],
                 "highlight": "Subscribe / Follow",
                 "pose": "smug",
-                "voiceover": "Comment mein batao Bellman-Ford ki time complexity kya hoti hai, aur kal subah milte hain ek naye PYQ ke saath!",
+                "voiceover": "Comment में बताओ Bellman-Ford की time complexity क्या है, और अगली बार exam में...",
             },
         ],
     }, seed)
@@ -283,6 +412,7 @@ Return ONLY valid JSON with this exact schema:
   "caption": "Engaging Instagram/YouTube caption with hook, quick takeaway, CTA, and 5–8 trending GATE CSE hashtags",
   "tags": ["GATE CSE", "short tag 2", "short tag 3", "short tag 4", "Shorts"],
   "subject": "Subject name or Strategy",
+  "pinned_comment": "A crisp 2-line pinned comment with the key formula/rule + 1 bonus practice question to drive comments",
   "scenes": [
     {{
       "kind": "hook|question|concept|answer|cta",
@@ -298,10 +428,13 @@ Return ONLY valid JSON with this exact schema:
 }}
 
 RULES:
-- Total scenes: 4 scenes (hook -> main/question -> answer/insight -> cta).
-- Scene 1 (hook) MUST start with a sharp pattern-interrupt opener ("Ruko!", "90% students ye galti karte hain!", "2 marks free mein chahiye?") to stop the scroll in the first 1.5 seconds.
+- Series label for this video is: {seed.get("series_label", "GATE CSE")} (feel free to weave it into the hook/badge!).
+- Total scenes: 4 scenes (hook -> question/concept -> answer/insight -> cta).
+- Scene 1 (hook) MUST start with a sharp pattern-interrupt opener ("रुको!", "92% students ये गलती करते हैं!", "2 marks free में चाहिए?") and a bold badge like "92% MISS THIS" or "-2.66 MARKS TRAP".
+- On `question` scenes, explicitly invite viewers to comment **A / B / C / D** before the timer ends.
+- Scene 4 (cta) should use a seamless loop ending that feeds naturally back into Scene 1 (e.g. ending softly with "और यही वजह है..." or asking them to save + tag a friend).
 - Keep sentences short, energetic, punchy, and conversational — like talking directly to a friend prepping for GATE.
-- Total spoken words across all voiceovers: 85–125 words (~35–48 seconds).
+- Total spoken words across all voiceovers: 85–120 words (~34–46 seconds).
 - Keep all math, complexities, formulas, and answer keys 100% technically accurate for GATE CSE.
 - Write formulas in clean ASCII (like O(n), Tt >= 2*Tp, V-E+F=2) so fonts render crisply.
 - Do NOT include markdown symbols like ** or ` inside voiceover or headings.

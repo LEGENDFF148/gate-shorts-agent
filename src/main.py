@@ -25,7 +25,7 @@ def main() -> int:
     load_dotenv(ROOT / ".env")
 
     parser = argparse.ArgumentParser(description="GATE CSE Shorts & Reels automated agent")
-    parser.add_argument("--slot", choices=["morning", "evening"], default="morning")
+    parser.add_argument("--slot", choices=["morning", "afternoon", "evening"], default="morning")
     parser.add_argument("--dry-run", action="store_true", help="Render video locally without uploading")
     parser.add_argument("--demo", action="store_true", help="Use built-in demo script (no Gemini key needed)")
     args = parser.parse_args()
@@ -59,7 +59,13 @@ def main() -> int:
         errors = []
 
         try:
-            yt_url = upload_to_youtube(video_path, plan["title"], plan["caption"], plan["tags"])
+            yt_url = upload_to_youtube(
+                video_path,
+                plan["title"],
+                plan["caption"],
+                plan["tags"],
+                first_comment=plan.get("pinned_comment"),
+            )
         except Exception as exc:
             errors.append(f"YouTube: {exc}")
             print(f"[YT ERROR] {exc}")

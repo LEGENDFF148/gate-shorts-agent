@@ -2,11 +2,13 @@ name: GATE CSE Daily Shorts & Reels
 
 on:
   schedule:
-    # Optimal 2x/day GATE CSE schedule (well within all free-tier quotas):
-    # 7:30 AM IST = 02:00 UTC (Morning PYQ / Concept Card — peak morning study scroll)
+    # Optimal 3x/day GATE CSE schedule (safely inside free-tier quotas: 4,800/10,000 YT units/day):
+    # 7:30 AM IST = 02:00 UTC (Morning: 1-Min Solved PYQ)
     - cron: "0 2 * * *"
-    # 7:00 PM IST = 13:30 UTC (Evening Trap / AIR 63 Strategy — peak post-college scroll)
-    - cron: "30 13 * * *"
+    # 1:30 PM IST = 08:00 UTC (Afternoon: High-Yield Formula / Concept Card)
+    - cron: "0 8 * * *"
+    # 7:30 PM IST = 14:00 UTC (Evening: Common Trap / AIR 63 Strategy Tip)
+    - cron: "0 14 * * *"
   workflow_dispatch:
     inputs:
       slot:
@@ -16,6 +18,7 @@ on:
         type: choice
         options:
           - morning
+          - afternoon
           - evening
       dry_run:
         description: "Render video artifact only (do not publish)"
@@ -52,11 +55,15 @@ jobs:
       - name: Determine slot
         id: pick
         run: |
+          HOUR=$(date -u +%H)
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "slot=${{ inputs.slot }}" >> "$GITHUB_OUTPUT"
             echo "dry_run=${{ inputs.dry_run }}" >> "$GITHUB_OUTPUT"
-          elif [ "$(date -u +%H)" -lt "8" ]; then
+          elif [ "$HOUR" -lt "6" ]; then
             echo "slot=morning" >> "$GITHUB_OUTPUT"
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          elif [ "$HOUR" -lt "12" ]; then
+            echo "slot=afternoon" >> "$GITHUB_OUTPUT"
             echo "dry_run=false" >> "$GITHUB_OUTPUT"
           else
             echo "slot=evening" >> "$GITHUB_OUTPUT"
@@ -75,7 +82,7 @@ jobs:
           ELEVENLABS_MODEL: ${{ secrets.ELEVENLABS_MODEL || 'eleven_multilingual_v2' }}
           CREATOR_NAME: ${{ secrets.CREATOR_NAME || 'AIR 63' }}
           CREATOR_TAG: ${{ secrets.CREATOR_TAG || 'AIR 63 • GATE CSE' }}
-          CHANNEL_HANDLE: ${{ secrets.CHANNEL_HANDLE || '@gatecse_air63' }}
+          CHANNEL_HANDLE: ${{ secrets.CHANNEL_HANDLE || '@air_63_gate_cse' }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
@@ -101,12 +108,12 @@ jobs:
           path: output/**/reel.mp4
           retention-days: 3
 
-      - name: Commit updated history.json & generated avatar pack
+      - name: Commit updated history.json
         if: steps.pick.outputs.dry_run != 'true'
         run: |
           git config user.name "gate-shorts-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add data/history.json assets/avatar/
+          git add data/history.json
           if ! git diff --cached --quiet; then
             git commit -m "chore: log posted ${{ steps.pick.outputs.slot }} short"
             git push
