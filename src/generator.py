@@ -297,6 +297,8 @@ Return ONLY valid JSON with this exact schema:
 
 RULES:
 - Total scenes: 4 scenes (hook -> main/question -> answer/insight -> cta).
+- Scene 1 (hook) MUST start with a sharp pattern-interrupt opener ("Ruko!", "90% students ye galti karte hain!", "2 marks free mein chahiye?") to stop the scroll in the first 1.5 seconds.
+- Keep sentences short, energetic, punchy, and conversational — like talking directly to a friend prepping for GATE.
 - Total spoken words across all voiceovers: 85–125 words (~35–48 seconds).
 - Keep all math, complexities, formulas, and answer keys 100% technically accurate for GATE CSE.
 - Write formulas in clean ASCII (like O(n), Tt >= 2*Tp, V-E+F=2) so fonts render crisply.

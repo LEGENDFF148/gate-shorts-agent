@@ -14,6 +14,7 @@ import subprocess
 import textwrap
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -238,6 +239,46 @@ def _draw_dynamic_photo(
     frame.alpha_composite(rotated, (base_x, base_y))
 
 
+def _generate_sfx_track(duration: float, timings: list[dict], out_wav: Path) -> Path:
+    """Synthesize punchy whoosh/pop scene-cut SFX directly with numpy (no external files!)."""
+    import wave
+
+    sr = 24000
+    total = max(1, int(duration * sr))
+    buf = np.zeros(total, dtype=np.float32)
+
+    for st in timings:
+        idx = st["index"]
+        start_s = st["start"]
+        pos = int(start_s * sr)
+        if pos >= total:
+            continue
+        if idx == 0:
+            # Scroll-stop bass drop + crisp pop on hook
+            n = min(int(0.32 * sr), total - pos)
+            t = np.linspace(0, n / sr, n, endpoint=False)
+            freq = np.linspace(190, 58, n)
+            sig = np.sin(2 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 9.5) * 0.45
+            buf[pos : pos + n] += sig
+        else:
+            # Snappy swipe/pop whoosh on every scene cut
+            n = min(int(0.18 * sr), total - pos)
+            t = np.linspace(0, n / sr, n, endpoint=False)
+            noise = np.random.default_rng(idx + 63).uniform(-1, 1, n)
+            env = np.sin(np.pi * np.linspace(0, 1, n)) ** 1.6
+            pop = np.sin(2 * np.pi * np.linspace(520, 210, n) * t) * np.exp(-t * 18)
+            buf[pos : pos + n] += (noise * env * 0.10 + pop * 0.28)
+
+    buf = np.clip(buf, -0.9, 0.9)
+    pcm = (buf * 32767).astype(np.int16)
+    with wave.open(str(out_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
+    return out_wav
+
+
 def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     duration = tts_data["duration"]
@@ -263,6 +304,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
     creator_tag = os.getenv("CREATOR_TAG", "AIR 63 • GATE CSE").strip() or "AIR 63 • GATE CSE"
     handle = os.getenv("CHANNEL_HANDLE", "@gatecse_air63").strip() or "@gatecse_air63"
     music = _find_music()
+    sfx_wav = _generate_sfx_track(duration, timings, out_mp4.parent / "sfx.wav")
     ffmpeg = _get_ffmpeg()
 
     cmd = [
@@ -274,6 +316,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
         "-r", str(FPS),
         "-i", "pipe:0",
         "-i", str(tts_data["audio_path"]),
+        "-i", str(sfx_wav),
     ]
 
     if music:
@@ -281,12 +324,17 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             "-stream_loop", "-1",
             "-i", str(music),
             "-filter_complex",
-            "[2:a]volume=0.09[bg];[1:a][bg]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+            "[2:a]volume=0.55[sfx];[3:a]volume=0.08[bg];[1:a][sfx][bg]amix=inputs=3:duration=first:dropout_transition=2[aout]",
             "-map", "0:v",
             "-map", "[aout]",
         ]
     else:
-        cmd += ["-map", "0:v", "-map", "1:a"]
+        cmd += [
+            "-filter_complex",
+            "[2:a]volume=0.55[sfx];[1:a][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+            "-map", "0:v",
+            "-map", "[aout]",
+        ]
 
     cmd += [
         "-c:v", "libx264",
@@ -433,6 +481,34 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                 py = card_bot - 112
                 d.rounded_rectangle((px, py, px + pw, py + 72), radius=36, fill=accent + (44,), outline=accent + (245,), width=3)
                 d.text(((W - (pb[2] - pb[0])) // 2 + shake_x, py + 16), pill, font=f_pill, fill=accent)
+
+            # Interactive countdown bar on question scenes (drives comments & watch time!)
+            if scene["kind"] == "question":
+                rem = max(0.0, 1.0 - (local_t / max(0.5, scene_dur)))
+                bar_l, bar_r = card_left + 50, card_right - 50
+                bar_y = card_bot - 28
+                d.rounded_rectangle((bar_l, bar_y, bar_r, bar_y + 14), radius=7, fill=(40, 52, 82, 255))
+                d.rounded_rectangle((bar_l, bar_y, bar_l + int((bar_r - bar_l) * rem), bar_y + 14), radius=7, fill=ACCENT_YELLOW + (255,))
+
+            # Subtle pulsing border glow synced to voice energy so the card always feels alive
+            if amp > 0.25:
+                d.rounded_rectangle(
+                    (card_left - 4, card_top - 4, card_right + 4, card_bot + 4),
+                    radius=48,
+                    outline=accent + (int(45 + amp * 120),),
+                    width=3,
+                )
+
+            # Subtle continuous Ken Burns micro-zoom across the scene so frames never feel static
+            if scene_dur > 0.5:
+                kb_scale = 1.0 + 0.032 * min(1.0, local_t / scene_dur)
+                if kb_scale > 1.004:
+                    nw, nh = int(W * kb_scale), int(H * kb_scale)
+                    zoomed = frame.resize((nw, nh), Image.Resampling.BILINEAR)
+                    ox = (nw - W) // 2
+                    oy = (nh - H) // 2
+                    frame = zoomed.crop((ox, oy, ox + W, oy + H))
+                    d = ImageDraw.Draw(frame)
 
             # Flashy dynamic expression photo (comes in & goes out per scene — NOT constant lip sync!)
             photo = avatars.get(scene["pose"]) or avatars.get("smug") or next(iter(avatars.values()))
