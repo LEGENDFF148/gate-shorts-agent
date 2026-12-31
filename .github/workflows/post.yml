@@ -2,13 +2,13 @@ name: GATE CSE Daily Shorts & Reels
 
 on:
   schedule:
-    # Optimal 3x/day GATE CSE schedule (safely inside free-tier quotas: 4,800/10,000 YT units/day):
-    # 7:30 AM IST = 02:00 UTC (Morning: 1-Min Solved PYQ)
-    - cron: "0 2 * * *"
-    # 1:30 PM IST = 08:00 UTC (Afternoon: High-Yield Formula / Concept Card)
-    - cron: "0 8 * * *"
-    # 7:30 PM IST = 14:00 UTC (Evening: Common Trap / AIR 63 Strategy Tip)
-    - cron: "0 14 * * *"
+    # Optimal 3x/day GATE CSE schedule (off-peak :17 minute avoids GitHub :00 cron drops):
+    # 7:47 AM IST = 02:17 UTC (Morning: 1-Min Solved PYQ)
+    - cron: "17 2 * * *"
+    # 1:47 PM IST = 08:17 UTC (Afternoon: High-Yield Formula / Concept Card)
+    - cron: "17 8 * * *"
+    # 7:47 PM IST = 14:17 UTC (Evening: Common Trap / AIR 63 Strategy Tip)
+    - cron: "17 14 * * *"
   workflow_dispatch:
     inputs:
       slot:
