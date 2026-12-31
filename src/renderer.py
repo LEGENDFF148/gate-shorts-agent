@@ -221,7 +221,7 @@ def _generate_ambient_bed(duration: float, out_wav: Path) -> Path:
         n = end - start
         idx = (start // chord_len) % len(chords)
         seg_t = t[start:end]
-        env = np.sin(np.pi * np.linspace(0, 1, n, dtype=np.float32)) ** 0.45
+        env = np.maximum(0.0, np.sin(np.pi * np.linspace(0, 1, n, dtype=np.float32))) ** 0.45
         sig = np.zeros(n, dtype=np.float32)
         for f in chords[idx]:
             sig += np.sin(2 * np.pi * f * seg_t) * 0.22
@@ -231,6 +231,7 @@ def _generate_ambient_bed(duration: float, out_wav: Path) -> Path:
 
     # Subtle sub-bass heartbeat at 1.6 Hz
     sub = np.sin(2 * np.pi * 65.4 * t) * (np.maximum(0.0, np.sin(2 * np.pi * 1.6 * t)) ** 6) * 0.22
+    buf = np.nan_to_num(buf, nan=0.0, posinf=0.9, neginf=-0.9)
     buf = np.clip((buf + sub) * 0.55, -0.9, 0.9)
     pcm = (buf * 32767).astype(np.int16)
     with wave.open(str(out_wav), "wb") as wf:
@@ -264,7 +265,7 @@ def _generate_sfx_track(duration: float, timings: list[dict], scenes: list[dict]
             n = min(int(0.20 * sr), total - pos)
             t = np.linspace(0, n / sr, n, endpoint=False)
             noise = np.random.default_rng(idx + 63).uniform(-1, 1, n)
-            env = np.sin(np.pi * np.linspace(0, 1, n)) ** 1.6
+            env = np.maximum(0.0, np.sin(np.pi * np.linspace(0, 1, n))) ** 1.6
             pop = np.sin(2 * np.pi * np.linspace(580, 190, n) * t) * np.exp(-t * 17)
             buf[pos : pos + n] += (noise * env * 0.12 + pop * 0.30)
 
