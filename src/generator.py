@@ -367,8 +367,16 @@ def build_demo_plan(slot: str) -> dict:
     }, seed)
 
 
-def _draft_prompt(seed: dict, creator_name: str) -> str:
+def _draft_prompt(seed: dict, creator_name: str, recent_titles: list[str] | None = None) -> str:
     mode = seed["mode"]
+    avoid_block = ""
+    if recent_titles:
+        listed = "\n".join(f"- {t}" for t in recent_titles[-30:])
+        avoid_block = (
+            "\nALREADY PUBLISHED VIDEOS (STRICT — DO NOT REPEAT any of these topics, questions, or angles; "
+            "pick a completely fresh sub-topic, numerical example, or twist!):\n"
+            f"{listed}\n"
+        )
     if mode == "pyq":
         pyq = seed["pyq"]
         seed_desc = (
@@ -404,7 +412,7 @@ LANGUAGE:
 - On-screen text (`title`, `heading`, `body`, `bullets`, `highlight`): crisp English / Roman Hinglish (clean ASCII formulas like O(n), Tt >= 2*Tp, V-E+F=2) so fonts render sharply.
 - Spoken `voiceover`: write Hindi words in **Devanagari script** mixed naturally with **English CS technical terms** (example: "रुको! अगर exam में negative edge weight दिखे और तुमने Dijkstra लगा दिया, तो सीधे 2 marks गए!"). This makes Indian neural TTS sound 10x more natural, smooth, and human!
 
-{seed_desc}
+{seed_desc}{avoid_block}
 
 Return ONLY valid JSON with this exact schema:
 {{
@@ -476,13 +484,18 @@ def generate_content(slot: str, demo: bool = False) -> dict:
 
     history = load_json(DATA_DIR / "history.json")
     seed = pick_seed(slot, history)
+    recent_titles = [
+        item.get("title", "")
+        for item in history.get("posted", [])
+        if item.get("title")
+    ]
 
     client = genai.Client(api_key=api_key)
 
-    # Pass 1: Draft script & visual scene plan
+    # Pass 1: Draft script & visual scene plan (avoiding all previously posted videos)
     resp1 = client.models.generate_content(
         model=model_name,
-        contents=_draft_prompt(seed, creator_name),
+        contents=_draft_prompt(seed, creator_name, recent_titles=recent_titles),
     )
     draft = _extract_json(resp1.text)
 
@@ -509,11 +522,23 @@ def record_history(plan: dict, yt_url: str | None = None, ig_url: str | None = N
     seed = plan.get("seed", {})
 
     if seed.get("mode") == "pyq" and seed.get("pyq", {}).get("id"):
-        history.setdefault("used_pyq_ids", []).append(seed["pyq"]["id"])
+        history.setdefault("used_pyq_ids", [])
+        if seed["pyq"]["id"] not in history["used_pyq_ids"]:
+            history["used_pyq_ids"].append(seed["pyq"]["id"])
     elif seed.get("topic_key"):
-        history.setdefault("used_topics", []).append(seed["topic_key"])
+        history.setdefault("used_topics", [])
+        if seed["topic_key"] not in history["used_topics"]:
+            history["used_topics"].append(seed["topic_key"])
     elif seed.get("mode") == "strategy" and seed.get("strategy"):
-        history.setdefault("used_strategies", []).append(seed["strategy"])
+        history.setdefault("used_strategies", [])
+        if seed["strategy"] not in history["used_strategies"]:
+            history["used_strategies"].append(seed["strategy"])
+
+    title_norm = (plan.get("title") or "").strip().lower()
+    if title_norm:
+        history.setdefault("used_titles", [])
+        if title_norm not in history["used_titles"]:
+            history["used_titles"].append(title_norm)
 
     from datetime import datetime, timezone
 

@@ -49,12 +49,30 @@ def _audio_envelope(mp3_path: Path, fps: int = 30) -> tuple[float, list[float]]:
     return duration, norm
 
 
+# Per-scene vocal delivery profiles (gives natural emotion, pacing & energy shifts!)
+EMOTION_PROFILES: dict[str, tuple[str, str]] = {
+    "hook": ("+10%", "+6Hz"),       # Punchy, scroll-stopping excitement
+    "question": ("+1%", "+4Hz"),    # Slightly slower & curious so viewers think
+    "concept": ("+4%", "+0Hz"),     # Clear, confident teaching tone
+    "trap": ("+8%", "-4Hz"),        # Urgent, serious warning tone
+    "warning": ("+8%", "-4Hz"),     # Urgent, serious warning tone
+    "answer": ("+6%", "+3Hz"),      # Crisp, satisfying reveal
+    "cta": ("+8%", "+5Hz"),         # Warm, upbeat close
+}
+
+
 def _has_devanagari(text: str) -> bool:
     return any("\u0900" <= ch <= "\u097F" for ch in text)
 
 
-async def _synth_segment(text: str, out_path: Path, voice: str, rate: str) -> list[dict]:
-    """Synthesize one scene's voiceover with automatic retries & Hindi-safe fallback voices."""
+async def _synth_segment(
+    text: str,
+    out_path: Path,
+    voice: str,
+    rate: str,
+    pitch: str = "+0Hz",
+) -> list[dict]:
+    """Synthesize one scene's voiceover with emotion (rate/pitch) and Hindi-safe fallback voices."""
     if _has_devanagari(text):
         # Never use en-IN-* voices for Devanagari text — they silently skip Hindi words!
         candidates = ["hi-IN-MadhurNeural", "hi-IN-SwaraNeural"]
@@ -73,7 +91,7 @@ async def _synth_segment(text: str, out_path: Path, voice: str, rate: str) -> li
     for v in candidates:
         for attempt in range(3):
             try:
-                communicate = edge_tts.Communicate(text=text, voice=v, rate=rate)
+                communicate = edge_tts.Communicate(text=text, voice=v, rate=rate, pitch=pitch)
                 words: list[dict] = []
                 got_audio = False
                 with open(out_path, "wb") as audio_file:
@@ -171,7 +189,8 @@ def synthesize_scenes(scenes: list[dict], work_dir: Path, fps: int = 30) -> dict
             except Exception as exc:
                 print(f"[TTS] ElevenLabs error ({exc}) — falling back to edge-tts.")
         if not used_el:
-            words = asyncio.run(_synth_segment(sc["voiceover"], seg_mp3, voice, rate))
+            sc_rate, sc_pitch = EMOTION_PROFILES.get(sc.get("kind", "concept"), (rate, "+0Hz"))
+            words = asyncio.run(_synth_segment(sc["voiceover"], seg_mp3, voice, sc_rate, sc_pitch))
         dur, env = _audio_envelope(seg_mp3, fps=fps)
 
         # Fallback evenly spaced word timings if WordBoundary isn't emitted
