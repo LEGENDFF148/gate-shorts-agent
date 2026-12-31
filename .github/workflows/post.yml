@@ -2,9 +2,10 @@ name: GATE CSE Daily Shorts & Reels
 
 on:
   schedule:
-    # 8:00 AM IST = 02:30 UTC (Morning PYQ / Concept)
-    - cron: "30 2 * * *"
-    # 7:00 PM IST = 13:30 UTC (Evening Trap / Strategy)
+    # Optimal 2x/day GATE CSE schedule (well within all free-tier quotas):
+    # 7:30 AM IST = 02:00 UTC (Morning PYQ / Concept Card — peak morning study scroll)
+    - cron: "0 2 * * *"
+    # 7:00 PM IST = 13:30 UTC (Evening Trap / AIR 63 Strategy — peak post-college scroll)
     - cron: "30 13 * * *"
   workflow_dispatch:
     inputs:
