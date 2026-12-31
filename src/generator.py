@@ -271,7 +271,9 @@ def _draft_prompt(seed: dict, creator_name: str) -> str:
 
     return f"""You are writing a high-retention 35–50 second YouTube Short / Instagram Reel script for a GATE CSE topper ({creator_name}).
 
-LANGUAGE: Hinglish (natural conversational Hindi written in Roman script + accurate English CS technical terms). Sound sharp, confident, friendly, and authentic — NOT robotic or textbook-ish.
+LANGUAGE:
+- On-screen text (`title`, `heading`, `body`, `bullets`, `highlight`): crisp English / Roman Hinglish (clean ASCII formulas like O(n), Tt >= 2*Tp, V-E+F=2) so fonts render sharply.
+- Spoken `voiceover`: write Hindi words in **Devanagari script** mixed naturally with **English CS technical terms** (example: "रुको! अगर exam में negative edge weight दिखे और तुमने Dijkstra लगा दिया, तो सीधे 2 marks गए!"). This makes Indian neural TTS sound 10x more natural, smooth, and human!
 
 {seed_desc}
 
@@ -290,7 +292,7 @@ Return ONLY valid JSON with this exact schema:
       "bullets": ["Up to 4 short bullet/option strings (max 65 chars each)"],
       "highlight": "Optional glowing pill text (max 38 chars)",
       "pose": "one of: neutral, talking, thinking, pointing, warning, smug",
-      "voiceover": "Spoken Hinglish text for this scene (1–2 punchy sentences, NO emojis, NO markdown)"
+      "voiceover": "Natural Devanagari Hindi + English CS terms for this scene (1–2 punchy sentences, NO emojis, NO markdown)"
     }}
   ]
 }}

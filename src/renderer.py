@@ -58,8 +58,10 @@ def _get_ffmpeg() -> str:
 def _load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     candidates = [
         FONT_DIR / ("Inter-Bold.ttf" if bold else "Inter-Regular.ttf"),
+        Path("/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf" if bold else "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+        Path("C:/Windows/Fonts/NirmalaB.ttf" if bold else "C:/Windows/Fonts/Nirmala.ttf"),
         Path("C:/Windows/Fonts/segoeuib.ttf" if bold else "C:/Windows/Fonts/segoeui.ttf"),
         Path("C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf"),
     ]
@@ -67,6 +69,20 @@ def _load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
         if p.exists():
             return ImageFont.truetype(str(p), size)
     return ImageFont.load_default()
+
+
+def _load_caption_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
+    """Font with full Devanagari + Latin coverage for smooth Hinglish captions."""
+    candidates = [
+        Path("/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"),
+        Path("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"),
+        Path("C:/Windows/Fonts/NirmalaB.ttf"),
+        Path("C:/Windows/Fonts/mangalb.ttf"),
+    ]
+    for p in candidates:
+        if p.exists():
+            return ImageFont.truetype(str(p), size)
+    return _load_font(size, bold=bold)
 
 
 def _make_base_gradient() -> Image.Image:
@@ -96,16 +112,34 @@ def _make_particles(count: int = 26) -> list[dict]:
 
 
 def _load_avatars(max_size: int = 520) -> dict[str, Image.Image]:
+    """Load named poses plus ANY extra photos the user drops into assets/avatar/."""
     poses = {}
-    for name in ["neutral", "talking", "thinking", "pointing", "warning", "smug"]:
-        path = AVATAR_DIR / f"{name}.png"
-        if path.exists():
-            im = Image.open(path).convert("RGBA")
-            im.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
-            poses[name] = im
+    for p in sorted(AVATAR_DIR.glob("*.*")):
+        if p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+            continue
+        if p.stem.lower() == "me":
+            continue
+        im = Image.open(p).convert("RGBA")
+        im.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+        poses[p.stem] = im
     if not poses:
-        raise RuntimeError(f"No avatar PNGs found in {AVATAR_DIR}. Add assets/me.jpg or run src/make_placeholders.py.")
+        raise RuntimeError(f"No avatar images found in {AVATAR_DIR}. Add assets/avatar/me.jpg or PNG poses.")
     return poses
+
+
+def _scene_gradient(accent: tuple[int, int, int]) -> Image.Image:
+    """Build a vibrant scene-specific gradient so every cut feels fresh and flashy."""
+    top = (max(6, accent[0] // 10), max(8, accent[1] // 10), max(16, accent[2] // 8))
+    bot = (max(12, accent[0] // 5), max(14, accent[1] // 5), max(28, accent[2] // 4))
+    bg = Image.new("RGBA", (W, H), top + (255,))
+    draw = ImageDraw.Draw(bg)
+    for y in range(0, H, 2):
+        t = y / H
+        r = int(top[0] * (1 - t) + bot[0] * t)
+        g = int(top[1] * (1 - t) + bot[1] * t)
+        b = int(top[2] * (1 - t) + bot[2] * t)
+        draw.line([(0, y), (W, y)], fill=(r, g, b, 255), width=2)
+    return bg
 
 
 def _ease_out_back(x: float) -> float:
@@ -288,9 +322,10 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
     words = tts_data["words"]
     scenes = plan["scenes"]
 
-    base_bg = _make_base_gradient()
+    base_bgs = {k: _scene_gradient(_accent_for_kind(k)) for k in ("hook", "question", "concept", "answer", "trap", "warning", "cta")}
     particles = _make_particles(26)
     avatars = _load_avatars(max_size=520)
+    avatar_list = list(avatars.values())
 
     f_tag = _load_font(30, bold=True)
     f_badge = _load_font(34, bold=True)
@@ -298,8 +333,8 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
     f_body = _load_font(40, bold=False)
     f_bullet = _load_font(38, bold=True)
     f_pill = _load_font(34, bold=True)
-    f_cap = _load_font(56, bold=True)
-    f_cap_pop = _load_font(64, bold=True)
+    f_cap = _load_caption_font(56, bold=True)
+    f_cap_pop = _load_caption_font(64, bold=True)
 
     creator_tag = os.getenv("CREATOR_TAG", "AIR 63 • GATE CSE").strip() or "AIR 63 • GATE CSE"
     handle = os.getenv("CHANNEL_HANDLE", "@gatecse_air63").strip() or "@gatecse_air63"
@@ -377,7 +412,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                 shake_x = int(math.sin(local_t * 95) * 14 * decay)
                 shake_y = int(math.cos(local_t * 80) * 10 * decay)
 
-            frame = base_bg.copy()
+            frame = base_bgs.get(scene["kind"], base_bgs["concept"]).copy()
             d = ImageDraw.Draw(frame)
 
             # Moving kinetic grid lines (scrolls smoothly upward)
@@ -510,8 +545,8 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                     frame = zoomed.crop((ox, oy, ox + W, oy + H))
                     d = ImageDraw.Draw(frame)
 
-            # Flashy dynamic expression photo (comes in & goes out per scene — NOT constant lip sync!)
-            photo = avatars.get(scene["pose"]) or avatars.get("smug") or next(iter(avatars.values()))
+            # Flashy dynamic expression photo (rotates named pose or any extra photo you added!)
+            photo = avatars.get(scene["pose"]) or avatar_list[sc_idx % len(avatar_list)]
             _draw_dynamic_photo(frame, photo, style, local_t, scene_dur, amp)
 
             # Flashy viral Reels-style floating captions (no box border, thick stroke + glowing active-word pill)
