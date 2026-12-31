@@ -389,7 +389,7 @@ def _draw_subject_diagram(
             d.rounded_rectangle(
                 (bx, cy - 36 + y_shift, bx + slot_w, cy + 36 + y_shift),
                 radius=14,
-                fill=col + (165 if i == active else 45),
+                fill=col + (165,) if i == active else col + (45,),
                 outline=col + (245,),
                 width=3,
             )
