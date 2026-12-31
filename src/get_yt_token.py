@@ -18,7 +18,11 @@ if not SECRET.exists():
 
 flow = InstalledAppFlow.from_client_secrets_file(
     str(SECRET),
-    scopes=["https://www.googleapis.com/auth/youtube.upload"],
+    scopes=[
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/yt-analytics.readonly",
+    ],
 )
 creds = flow.run_local_server(port=0)
 

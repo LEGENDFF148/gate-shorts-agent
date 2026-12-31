@@ -137,8 +137,8 @@ def _synth_elevenlabs(text: str, out_path: Path, api_key: str, voice_id: str) ->
 def synthesize_scenes(scenes: list[dict], work_dir: Path, fps: int = 30) -> dict:
     """Synthesize every scene separately for exact slide sync, then join into one track."""
     work_dir.mkdir(parents=True, exist_ok=True)
-    voice = os.getenv("TTS_VOICE", "en-IN-PrabhatNeural").strip() or "en-IN-PrabhatNeural"
-    rate = os.getenv("TTS_RATE", "+8%").strip() or "+8%"
+    voice = os.getenv("TTS_VOICE", "hi-IN-MadhurNeural").strip() or "hi-IN-MadhurNeural"
+    rate = os.getenv("TTS_RATE", "+5%").strip() or "+5%"
     el_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
     el_voice = os.getenv("ELEVENLABS_VOICE_ID", "").strip()
 

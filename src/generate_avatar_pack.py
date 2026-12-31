@@ -205,12 +205,20 @@ def generate_pack(force: bool = False) -> bool:
         print(f"[Avatar] No assets/me.(jpg|jpeg|png|webp) found. Keeping existing images in {AVATAR_DIR}.")
         return False
 
-    if not force and STAMP_FILE.exists():
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    already_ai_edited = False
+    if STAMP_FILE.exists():
+        stamp_txt = STAMP_FILE.read_text(encoding="utf-8", errors="ignore")
+        already_ai_edited = "gemini_edits=0" not in stamp_txt
+
+    if not force and STAMP_FILE.exists() and (already_ai_edited or not api_key):
         print("[Avatar] Expression pack already generated from assets/me.* (use --force to regenerate).")
         return False
 
+    if not force and STAMP_FILE.exists() and not already_ai_edited and api_key:
+        print("[Avatar] Upgrading Pillow fallback stickers to real Gemini AI-edited expressions...")
+
     src_img = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
     img_model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image").strip() or "gemini-2.5-flash-image"
 
     client = None

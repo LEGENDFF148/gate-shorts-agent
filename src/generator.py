@@ -334,7 +334,7 @@ def generate_content(slot: str, demo: bool = False) -> dict:
 
     from google import genai
 
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
     creator_name = os.getenv("CREATOR_NAME", "AIR 63").strip() or "AIR 63"
 
     history = load_json(DATA_DIR / "history.json")
