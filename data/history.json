@@ -7,11 +7,24 @@
       "mode": "trap",
       "yt_url": "https://www.youtube.com/shorts/vbSZ0zOPYfo",
       "ig_url": "https://www.instagram.com/reel/DhnDd_Xom8d/"
+    },
+    {
+      "timestamp_utc": "2026-12-31T14:43:54.885861+00:00",
+      "title": "Discrete Math Planar Graph PYQ Trick | GATE CSE AIR 63",
+      "subject": "Discrete Mathematics",
+      "mode": "pyq",
+      "yt_url": "https://www.youtube.com/shorts/jY8d0zsbxfM",
+      "ig_url": "https://www.instagram.com/reel/Dhnd-zSt1oO/"
     }
   ],
-  "used_pyq_ids": [],
+  "used_pyq_ids": [
+    "dm_planar_01"
+  ],
   "used_topics": [
     "Data Structures::Stacks & Queues (Infix to Postfix, minimum queues/stacks)"
   ],
-  "used_strategies": []
+  "used_strategies": [],
+  "used_titles": [
+    "discrete math planar graph pyq trick | gate cse air 63"
+  ]
 }
