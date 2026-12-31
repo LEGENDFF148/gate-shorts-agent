@@ -13,7 +13,6 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.generate_avatar_pack import generate_pack
 from src.generator import generate_content, record_history
 from src.notifier import send_telegram
 from src.renderer import render_video
@@ -37,9 +36,6 @@ def main() -> int:
     video_path = work_dir / "reel.mp4"
 
     try:
-        # Auto-build 6 themed expression portraits if assets/me.* was dropped in
-        generate_pack(force=False)
-
         print(f"[1/4] Generating {args.slot} script ({'demo' if args.demo else 'Gemini 2-pass'})...")
         plan = generate_content(args.slot, demo=args.demo)
         (work_dir / "plan.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
