@@ -1,0 +1,132 @@
+{
+  "exam": "GATE CSE",
+  "subjects": [
+    {
+      "name": "Algorithms",
+      "weight": 8,
+      "topics": [
+        "Asymptotic Notation & Recurrences (Master Theorem)",
+        "Divide & Conquer (Merge Sort, Quick Sort worst/best case)",
+        "Greedy Algorithms (Huffman, Kruskal, Prim, Fractional Knapsack)",
+        "Dynamic Programming (LCS, 0/1 Knapsack, Matrix Chain)",
+        "Graph Traversal (BFS/DFS edge types, Topological Sort)",
+        "Shortest Paths (Dijkstra negative weight trap, Bellman-Ford, Floyd-Warshall)"
+      ]
+    },
+    {
+      "name": "Data Structures",
+      "weight": 7,
+      "topics": [
+        "Binary Search Trees (Height, traversals, counting BSTs - Catalan)",
+        "AVL Trees (Minimum nodes for height h, rotations)",
+        "Binary Heaps (Build-Heap O(n), Extract-Min, array indexing)",
+        "Hashing (Load factor, linear probing clustering, double hashing)",
+        "Stacks & Queues (Infix to Postfix, minimum queues/stacks)",
+        "Graphs (Adjacency list vs matrix space & time trade-offs)"
+      ]
+    },
+    {
+      "name": "Operating Systems",
+      "weight": 9,
+      "topics": [
+        "CPU Scheduling (SJF/SRTF starvation, Round Robin context switch)",
+        "Process Synchronization (Critical section, Peterson, Semaphores)",
+        "Deadlocks (Banker's Algorithm, resource allocation graph trap)",
+        "Paging & TLB (EMAT formula, multi-level page table size)",
+        "Page Replacement (Belady's Anomaly in FIFO, LRU vs Optimal)",
+        "Disk Scheduling & File Systems (SSTF, SCAN, C-SCAN, i-node max file size)"
+      ]
+    },
+    {
+      "name": "DBMS",
+      "weight": 7,
+      "topics": [
+        "ER Model & Functional Dependencies (Attribute closure, candidate keys)",
+        "Normalization (BCNF vs 3NF lossless & dependency preserving)",
+        "Transactions & Serializability (Conflict vs View serializable, precedence graph)",
+        "Concurrency Control (2PL, Strict 2PL, Timestamp ordering)",
+        "Indexing & B+ Trees (Order calculation, block pointer math)",
+        "SQL & Relational Algebra (Joins, GROUP BY/HAVING, NULL traps)"
+      ]
+    },
+    {
+      "name": "Computer Networks",
+      "weight": 8,
+      "topics": [
+        "IPv4 Subnetting & CIDR (Usable hosts, supernetting, longest prefix match)",
+        "Flow Control (Stop-and-Wait, Go-Back-N, Selective Repeat efficiency)",
+        "TCP Congestion Control (Slow start, AIMD, cwnd after timeout vs 3 dup ACK)",
+        "CSMA/CD (Minimum frame size L >= 2*Tp*B formula)",
+        "Routing Algorithms (Distance Vector count-to-infinity vs Link State)",
+        "Application Layer (HTTP persistent/non-persistent, DNS, SMTP/POP3)"
+      ]
+    },
+    {
+      "name": "Theory of Computation",
+      "weight": 8,
+      "topics": [
+        "DFA/NFA (Minimum states, complement, product construction)",
+        "Regular Languages (Pumping lemma intuition, closure properties)",
+        "CFG & CFL (Ambiguity, CNF, closure traps like intersection/complement)",
+        "PDA (Deterministic vs Non-deterministic CFL)",
+        "Turing Machines & Decidability (Halting problem, Rice's theorem)",
+        "Decidable vs Undecidable vs RE closure table"
+      ]
+    },
+    {
+      "name": "Compiler Design",
+      "weight": 4,
+      "topics": [
+        "Lexical Analysis (Maximal munch, token counting)",
+        "FIRST & FOLLOW sets (Left recursion & left factoring)",
+        "LL(1), SLR(1), LALR(1), CLR(1) conflict comparison",
+        "Syntax Directed Translation (S-attributed vs L-attributed)",
+        "Intermediate Code & SSA / Basic blocks / Liveness analysis"
+      ]
+    },
+    {
+      "name": "COA",
+      "weight": 8,
+      "topics": [
+        "Pipelining (Speedup, CPI with stalls, data/control hazards)",
+        "Cache Mapping (Direct, Set-Associative, Tag-Index-Offset bits)",
+        "Cache Performance (AMAT, Write-through vs Write-back)",
+        "IEEE 754 Floating Point (Single precision bias 127, denormals)",
+        "Addressing Modes & Instruction Format (Op-code expansion)"
+      ]
+    },
+    {
+      "name": "Digital Logic",
+      "weight": 5,
+      "topics": [
+        "Boolean Minimization (K-Map, Prime Implicants, Essential PIs)",
+        "Combinational Circuits (MUX implementation, Half/Full Adder delay)",
+        "Number Systems & 2's Complement (Range, overflow detection)",
+        "Sequential Circuits (JK/T/D flip-flop conversions, Mod-N counters)"
+      ]
+    },
+    {
+      "name": "Discrete Mathematics",
+      "weight": 10,
+      "topics": [
+        "Propositional & Predicate Logic (Quantifier negation, tautology)",
+        "Sets, Relations & Equivalence Relations (Reflexive/Symmetric/Transitive counts)",
+        "Posets & Lattices (Hasse diagram, maximal vs greatest)",
+        "Combinatorics (Pigeonhole, Inclusion-Exclusion, Generating functions)",
+        "Graph Theory (Euler vs Hamilton, Planar graphs V-E+F=2, Coloring)"
+      ]
+    }
+  ],
+  "strategies": [
+    "Why revising PYQs beats reading 5 thick textbooks",
+    "The 2-Pass Mock Test Strategy to avoid silly negatives",
+    "MSQ questions trap: how to eliminate options with 100% logic",
+    "NAT questions accuracy hack: unit conversion & rounding checks",
+    "Short notes formula: how to compress a whole subject into 3 pages",
+    "How to handle a tough 2-mark question in under 2 minutes without panic",
+    "Spaced repetition schedule for high-weightage GATE CSE subjects",
+    "Common mistake toppers NEVER make in virtual calculator usage",
+    "How to analyze a mock test so your score actually jumps +10 marks",
+    "Last-month revision order: OS, CN, DBMS, Algo & Discrete first"
+  ]
+}

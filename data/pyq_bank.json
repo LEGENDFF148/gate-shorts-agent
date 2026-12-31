@@ -1,0 +1,102 @@
+[
+  {
+    "id": "os_belady_01",
+    "subject": "Operating Systems",
+    "year": "Classic GATE Trap",
+    "question": "Which page replacement algorithm(s) suffer from Belady's Anomaly?",
+    "options": ["A) LRU", "B) Optimal", "C) FIFO", "D) Both FIFO & LRU"],
+    "answer": "C) FIFO",
+    "key_fact": "Stack algorithms (LRU and Optimal) satisfy the inclusion property, so increasing frames NEVER increases page faults. Only non-stack algorithms like FIFO suffer from Belady's Anomaly."
+  },
+  {
+    "id": "algo_buildheap_01",
+    "subject": "Algorithms",
+    "year": "Classic GATE PYQ",
+    "question": "What is the tight worst-case time complexity of building a binary heap from n unsorted elements using Floyd's Build-Heap?",
+    "options": ["A) O(n log n)", "B) O(n)", "C) O(log n)", "D) O(n^2)"],
+    "answer": "B) O(n)",
+    "key_fact": "Half the nodes are leaves (height 0) doing 0 work, only the root does O(log n). Summing (n / 2^(h+1)) * h converges to O(n), NOT O(n log n)."
+  },
+  {
+    "id": "cn_csmacd_01",
+    "subject": "Computer Networks",
+    "year": "Classic GATE PYQ",
+    "question": "For CSMA/CD to detect all collisions, minimum frame transmission time (Tt) must satisfy:",
+    "options": ["A) Tt >= Tp", "B) Tt >= 2 * Tp", "C) Tt <= 2 * Tp", "D) Tt >= 4 * Tp"],
+    "answer": "B) Tt >= 2 * Tp",
+    "key_fact": "Worst case: collision occurs just before the frame reaches the receiver (at Tp), and the jam/noise takes another Tp to return. So L >= 2 * Tp * Bandwidth."
+  },
+  {
+    "id": "toc_closure_01",
+    "subject": "Theory of Computation",
+    "year": "Classic GATE Trap",
+    "question": "Context-Free Languages (CFLs) are NOT closed under which operation?",
+    "options": ["A) Union", "B) Concatenation", "C) Kleene Star", "D) Intersection"],
+    "answer": "D) Intersection",
+    "key_fact": "CFLs are closed under Union, Concatenation, and Kleene Star, plus Intersection with a Regular Language — NOT general intersection or complement."
+  },
+  {
+    "id": "dbms_bcnf_01",
+    "subject": "DBMS",
+    "year": "Classic GATE Concept",
+    "question": "Which statement is ALWAYS true for BCNF decomposition of any relation?",
+    "options": [
+      "A) Always lossless & dependency preserving",
+      "B) Always lossless, NOT always dependency preserving",
+      "C) Always dependency preserving, NOT always lossless",
+      "D) Neither is guaranteed"
+    ],
+    "answer": "B) Always lossless, NOT always dependency preserving",
+    "key_fact": "3NF guarantees BOTH lossless join and dependency preservation. BCNF guarantees lossless join, but may lose dependency preservation."
+  },
+  {
+    "id": "coa_ieee754_01",
+    "subject": "COA",
+    "year": "Classic GATE PYQ",
+    "question": "In IEEE-754 single precision (32-bit), how many bits are used for Sign, Exponent, and Mantissa?",
+    "options": ["A) 1, 7, 24", "B) 1, 8, 23", "C) 1, 11, 52", "D) 1, 8, 24"],
+    "answer": "B) 1, 8, 23",
+    "key_fact": "Single precision (32-bit): 1 sign + 8 exponent (bias 127) + 23 mantissa. Double precision (64-bit): 1 sign + 11 exponent (bias 1023) + 52 mantissa."
+  },
+  {
+    "id": "ds_catalan_01",
+    "subject": "Data Structures",
+    "year": "Classic GATE PYQ",
+    "question": "How many distinct Binary Search Trees (BSTs) can be formed using 4 distinct keys?",
+    "options": ["A) 12", "B) 14", "C) 16", "D) 24"],
+    "answer": "B) 14",
+    "key_fact": "Use the Catalan number C(n) = (2n)! / ((n+1)! * n!). For n=4: C(4) = 8! / (5! * 4!) = 14."
+  },
+  {
+    "id": "dm_planar_01",
+    "subject": "Discrete Mathematics",
+    "year": "Classic GATE PYQ",
+    "question": "A connected planar simple graph has 6 vertices and 10 edges. How many faces (regions) does it have?",
+    "options": ["A) 4", "B) 5", "C) 6", "D) 7"],
+    "answer": "C) 6",
+    "key_fact": "By Euler's formula: V - E + F = 2 => F = 2 - 6 + 10 = 6 (always remember to include the unbounded outer region!)."
+  },
+  {
+    "id": "os_rr_01",
+    "subject": "Operating Systems",
+    "year": "Classic GATE Concept",
+    "question": "In Round Robin scheduling, as the time quantum becomes very large (approaches infinity), it behaves like:",
+    "options": ["A) SJF", "B) FCFS", "C) SRTF", "D) Priority Scheduling"],
+    "answer": "B) FCFS",
+    "key_fact": "Every process finishes within its first quantum without preemption, so Round Robin degenerates into First-Come-First-Served (FCFS)."
+  },
+  {
+    "id": "algo_dijkstra_01",
+    "subject": "Algorithms",
+    "year": "Classic GATE Trap",
+    "question": "Why can Dijkstra's algorithm fail on graphs with negative edge weights?",
+    "options": [
+      "A) Priority queue overflows",
+      "B) It assumes finalized shortest distance cannot decrease later",
+      "C) It enters infinite recursion",
+      "D) It ignores directed edges"
+    ],
+    "answer": "B) It assumes finalized shortest distance cannot decrease later",
+    "key_fact": "Dijkstra is greedy: once a vertex is popped as minimum, it assumes no other path can make it shorter. A negative edge later breaks this assumption. Use Bellman-Ford instead."
+  }
+]

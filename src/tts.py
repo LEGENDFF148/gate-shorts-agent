@@ -1,0 +1,162 @@
+"""Free Edge-TTS voiceover generator with scene & word timings + lip-bounce envelope."""
+from __future__ import annotations
+
+import asyncio
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import edge_tts
+import numpy as np
+
+
+def _get_ffmpeg() -> str:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def _audio_envelope(mp3_path: Path, fps: int = 30) -> tuple[float, list[float]]:
+    """Decode MP3 to mono PCM via ffmpeg and return (duration_sec, normalized_rms_per_frame)."""
+    ffmpeg = _get_ffmpeg()
+    sample_rate = 16000
+    cmd = [
+        ffmpeg,
+        "-y",
+        "-i", str(mp3_path),
+        "-ac", "1",
+        "-ar", str(sample_rate),
+        "-f", "s16le",
+        "pipe:1",
+    ]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+    pcm = np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+    if pcm.size == 0:
+        return 0.0, []
+
+    duration = pcm.size / sample_rate
+    hop = max(1, sample_rate // fps)
+    rms = []
+    for start in range(0, pcm.size, hop):
+        chunk = pcm[start : start + hop]
+        rms.append(float(np.sqrt(np.mean(chunk * chunk))))
+    peak = max(rms) if rms else 1.0
+    norm = [min(1.0, v / (peak + 1e-6)) for v in rms]
+    return duration, norm
+
+
+async def _synth_segment(text: str, out_path: Path, voice: str, rate: str) -> list[dict]:
+    """Synthesize one scene's voiceover with automatic retries & fallback voices."""
+    candidates = [voice]
+    for fb in ("hi-IN-MadhurNeural", "en-IN-PrabhatNeural", "en-IN-NeerjaNeural"):
+        if fb not in candidates:
+            candidates.append(fb)
+
+    last_err: Exception | None = None
+    for v in candidates:
+        for attempt in range(3):
+            try:
+                communicate = edge_tts.Communicate(text=text, voice=v, rate=rate)
+                words: list[dict] = []
+                got_audio = False
+                with open(out_path, "wb") as audio_file:
+                    async for chunk in communicate.stream():
+                        if chunk["type"] == "audio":
+                            audio_file.write(chunk["data"])
+                            got_audio = True
+                        elif chunk["type"] == "WordBoundary":
+                            start_s = chunk["offset"] / 10_000_000.0
+                            dur_s = chunk["duration"] / 10_000_000.0
+                            words.append({
+                                "word": chunk["text"],
+                                "start": start_s,
+                                "end": start_s + max(0.08, dur_s),
+                            })
+                if got_audio:
+                    return words
+                last_err = RuntimeError(f"Empty audio returned for voice {v}")
+            except Exception as exc:
+                last_err = exc
+                print(f"[TTS] Retry {attempt + 1}/3 failed for {v}: {exc}")
+                await asyncio.sleep(1.5 * (attempt + 1))
+
+    raise RuntimeError(f"All TTS attempts failed: {last_err}")
+
+
+def _concat_mp3(segments: list[Path], out_mp3: Path) -> None:
+    ffmpeg = _get_ffmpeg()
+    list_file = out_mp3.parent / "concat_list.txt"
+    with open(list_file, "w", encoding="utf-8") as f:
+        for seg in segments:
+            safe = str(seg.resolve()).replace("\\", "/")
+            f.write(f"file '{safe}'\n")
+
+    cmd = [
+        ffmpeg,
+        "-y",
+        "-f", "concat",
+        "-safe", "0",
+        "-i", str(list_file),
+        "-c", "copy",
+        str(out_mp3),
+    ]
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+
+
+def synthesize_scenes(scenes: list[dict], work_dir: Path, fps: int = 30) -> dict:
+    """Synthesize every scene separately for exact slide sync, then join into one track."""
+    work_dir.mkdir(parents=True, exist_ok=True)
+    voice = os.getenv("TTS_VOICE", "en-IN-PrabhatNeural").strip() or "en-IN-PrabhatNeural"
+    rate = os.getenv("TTS_RATE", "+8%").strip() or "+8%"
+
+    seg_paths: list[Path] = []
+    scene_timings: list[dict] = []
+    all_words: list[dict] = []
+    combined_env: list[float] = []
+    cursor = 0.0
+
+    for i, sc in enumerate(scenes):
+        seg_mp3 = work_dir / f"scene_{i:02d}.mp3"
+        words = asyncio.run(_synth_segment(sc["voiceover"], seg_mp3, voice, rate))
+        dur, env = _audio_envelope(seg_mp3, fps=fps)
+
+        # Fallback evenly spaced word timings if WordBoundary isn't emitted
+        if not words:
+            tokens = sc["voiceover"].split()
+            step = dur / max(1, len(tokens))
+            words = [
+                {"word": tok, "start": j * step, "end": (j + 1) * step}
+                for j, tok in enumerate(tokens)
+            ]
+
+        for w in words:
+            all_words.append({
+                "word": w["word"],
+                "start": cursor + w["start"],
+                "end": cursor + w["end"],
+            })
+
+        scene_timings.append({
+            "index": i,
+            "start": cursor,
+            "end": cursor + dur,
+            "duration": dur,
+        })
+        combined_env.extend(env)
+        seg_paths.append(seg_mp3)
+        cursor += dur
+
+    master_mp3 = work_dir / "voiceover.mp3"
+    _concat_mp3(seg_paths, master_mp3)
+
+    return {
+        "audio_path": master_mp3,
+        "duration": cursor,
+        "scene_timings": scene_timings,
+        "words": all_words,
+        "envelope": combined_env,
+    }
