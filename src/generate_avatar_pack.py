@@ -114,11 +114,12 @@ POSES: dict[str, dict] = {
 
 
 def find_source_photo() -> Path | None:
-    """Locate assets/me.(jpg|jpeg|png|webp) if the user dropped one in."""
-    for ext in ("jpg", "jpeg", "png", "webp"):
-        p = ASSETS_DIR / f"me.{ext}"
-        if p.exists():
-            return p
+    """Locate assets/me.(jpg|jpeg|png|webp) or assets/avatar/me.* if dropped there."""
+    for folder in (ASSETS_DIR, AVATAR_DIR):
+        for ext in ("jpg", "jpeg", "png", "webp"):
+            p = folder / f"me.{ext}"
+            if p.exists():
+                return p
     return None
 
 
