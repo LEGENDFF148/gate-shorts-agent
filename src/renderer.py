@@ -438,40 +438,38 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             photo = avatars.get(scene["pose"]) or avatars.get("smug") or next(iter(avatars.values()))
             _draw_dynamic_photo(frame, photo, style, local_t, scene_dur, amp)
 
-            # Punchy karaoke captions bar
-            chunk_words, active_i = _current_caption_chunk(words, t, window=4)
+            # Flashy viral Reels-style floating captions (no box border, thick stroke + glowing active-word pill)
+            chunk_words, active_i = _current_caption_chunk(words, t, window=3)
             if chunk_words:
-                cap_y = 1168
+                cap_y = 1150
                 total_w = 0
                 metrics = []
                 for wi, cw in enumerate(chunk_words):
-                    f_use = f_cap_pop if wi == active_i else f_cap
-                    cb = d.textbbox((0, 0), cw, font=f_use)
+                    is_active = wi == active_i
+                    f_use = f_cap_pop if is_active else f_cap
+                    text_show = cw.upper() if is_active else cw
+                    cb = d.textbbox((0, 0), text_show, font=f_use)
                     w_px = cb[2] - cb[0]
-                    metrics.append((cw, w_px, f_use, wi == active_i))
-                    total_w += w_px + 22
-                total_w -= 22
+                    metrics.append((text_show, w_px, f_use, is_active))
+                    total_w += w_px + 28
+                total_w -= 28
                 cx = (W - total_w) // 2
-                d.rounded_rectangle(
-                    (max(44, cx - 34), cap_y - 14, min(W - 44, cx + total_w + 34), cap_y + 92),
-                    radius=30,
-                    fill=(8, 12, 26, 228),
-                    outline=accent + (120,),
-                    width=2,
-                )
-                for cw, w_px, f_use, is_active in metrics:
+                pill_colors = [(192, 38, 211, 255), (250, 204, 21, 255), (14, 165, 233, 255), (249, 115, 22, 255)]
+                active_pill = pill_colors[sc_idx % len(pill_colors)]
+                for text_show, w_px, f_use, is_active in metrics:
                     if is_active:
-                        # Signature magenta/purple highlight box behind active word (matching reference reel)
-                        pad_x, pad_y = 10, 6
+                        # Subtle punchy pop bounce + bold colored highlight pill
+                        pad_x, pad_y = 14, 8
                         d.rounded_rectangle(
-                            (cx - pad_x, cap_y - 4 - pad_y, cx + w_px + pad_x, cap_y + 72),
-                            radius=14,
-                            fill=(192, 38, 211, 255),
+                            (cx - pad_x, cap_y - 10 - pad_y, cx + w_px + pad_x, cap_y + 74),
+                            radius=18,
+                            fill=active_pill,
                         )
-                        d.text((cx, cap_y - 2), cw, font=f_use, fill=TEXT_MAIN)
+                        txt_color = (10, 14, 28) if active_pill[0] == 250 else TEXT_MAIN
+                        d.text((cx, cap_y - 10), text_show, font=f_use, fill=txt_color, stroke_width=3, stroke_fill=(10, 14, 28))
                     else:
-                        d.text((cx, cap_y + 2), cw, font=f_use, fill=TEXT_MAIN)
-                    cx += w_px + 22
+                        d.text((cx, cap_y + 4), text_show, font=f_use, fill=TEXT_MAIN, stroke_width=5, stroke_fill=(8, 12, 24))
+                    cx += w_px + 28
 
             # Watermark handle
             hb = d.textbbox((0, 0), handle, font=f_tag)

@@ -278,7 +278,7 @@ LANGUAGE: Hinglish (natural conversational Hindi written in Roman script + accur
 Return ONLY valid JSON with this exact schema:
 {{
   "title": "Catchy YouTube Shorts title under 70 chars with GATE CSE keyword",
-  "caption": "Instagram/YouTube description (2 crisp lines + 4 relevant hashtags)",
+  "caption": "Engaging Instagram/YouTube caption with hook, quick takeaway, CTA, and 5–8 trending GATE CSE hashtags",
   "tags": ["GATE CSE", "short tag 2", "short tag 3", "short tag 4", "Shorts"],
   "subject": "Subject name or Strategy",
   "scenes": [
