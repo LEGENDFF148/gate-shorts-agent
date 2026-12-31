@@ -49,12 +49,25 @@ def _audio_envelope(mp3_path: Path, fps: int = 30) -> tuple[float, list[float]]:
     return duration, norm
 
 
+def _has_devanagari(text: str) -> bool:
+    return any("\u0900" <= ch <= "\u097F" for ch in text)
+
+
 async def _synth_segment(text: str, out_path: Path, voice: str, rate: str) -> list[dict]:
-    """Synthesize one scene's voiceover with automatic retries & fallback voices."""
-    candidates = [voice]
-    for fb in ("hi-IN-MadhurNeural", "en-IN-PrabhatNeural", "en-IN-NeerjaNeural"):
-        if fb not in candidates:
-            candidates.append(fb)
+    """Synthesize one scene's voiceover with automatic retries & Hindi-safe fallback voices."""
+    if _has_devanagari(text):
+        # Never use en-IN-* voices for Devanagari text — they silently skip Hindi words!
+        candidates = ["hi-IN-MadhurNeural", "hi-IN-SwaraNeural"]
+        if voice.startswith("hi-IN-") and voice not in candidates:
+            candidates.insert(0, voice)
+        elif voice.startswith("hi-IN-"):
+            candidates.remove(voice)
+            candidates.insert(0, voice)
+    else:
+        candidates = [voice]
+        for fb in ("hi-IN-MadhurNeural", "en-IN-PrabhatNeural", "en-IN-NeerjaNeural"):
+            if fb not in candidates:
+                candidates.append(fb)
 
     last_err: Exception | None = None
     for v in candidates:
