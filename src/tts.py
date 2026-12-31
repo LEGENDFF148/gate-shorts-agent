@@ -107,11 +107,40 @@ def _concat_mp3(segments: list[Path], out_mp3: Path) -> None:
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
 
+def _synth_elevenlabs(text: str, out_path: Path, api_key: str, voice_id: str) -> bool:
+    """Optional cloned-voice synthesis via ElevenLabs API (uses your own voice_id)."""
+    import requests
+
+    model_id = os.getenv("ELEVENLABS_MODEL", "eleven_multilingual_v2").strip() or "eleven_multilingual_v2"
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+    resp = requests.post(
+        url,
+        headers={
+            "xi-api-key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg",
+        },
+        json={
+            "text": text,
+            "model_id": model_id,
+            "voice_settings": {"stability": 0.45, "similarity_boost": 0.85, "style": 0.35},
+        },
+        timeout=60,
+    )
+    if not resp.ok:
+        print(f"[TTS] ElevenLabs failed ({resp.status_code}): {resp.text[:200]} — falling back to edge-tts.")
+        return False
+    out_path.write_bytes(resp.content)
+    return True
+
+
 def synthesize_scenes(scenes: list[dict], work_dir: Path, fps: int = 30) -> dict:
     """Synthesize every scene separately for exact slide sync, then join into one track."""
     work_dir.mkdir(parents=True, exist_ok=True)
     voice = os.getenv("TTS_VOICE", "en-IN-PrabhatNeural").strip() or "en-IN-PrabhatNeural"
     rate = os.getenv("TTS_RATE", "+8%").strip() or "+8%"
+    el_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    el_voice = os.getenv("ELEVENLABS_VOICE_ID", "").strip()
 
     seg_paths: list[Path] = []
     scene_timings: list[dict] = []
@@ -121,7 +150,15 @@ def synthesize_scenes(scenes: list[dict], work_dir: Path, fps: int = 30) -> dict
 
     for i, sc in enumerate(scenes):
         seg_mp3 = work_dir / f"scene_{i:02d}.mp3"
-        words = asyncio.run(_synth_segment(sc["voiceover"], seg_mp3, voice, rate))
+        words: list[dict] = []
+        used_el = False
+        if el_key and el_voice:
+            try:
+                used_el = _synth_elevenlabs(sc["voiceover"], seg_mp3, el_key, el_voice)
+            except Exception as exc:
+                print(f"[TTS] ElevenLabs error ({exc}) — falling back to edge-tts.")
+        if not used_el:
+            words = asyncio.run(_synth_segment(sc["voiceover"], seg_mp3, voice, rate))
         dur, env = _audio_envelope(seg_mp3, fps=fps)
 
         # Fallback evenly spaced word timings if WordBoundary isn't emitted

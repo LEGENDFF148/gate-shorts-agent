@@ -460,9 +460,17 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                     width=2,
                 )
                 for cw, w_px, f_use, is_active in metrics:
-                    color = ACCENT_YELLOW if is_active else TEXT_MAIN
-                    y_off = -4 if is_active else 2
-                    d.text((cx, cap_y + y_off), cw, font=f_use, fill=color)
+                    if is_active:
+                        # Signature magenta/purple highlight box behind active word (matching reference reel)
+                        pad_x, pad_y = 10, 6
+                        d.rounded_rectangle(
+                            (cx - pad_x, cap_y - 4 - pad_y, cx + w_px + pad_x, cap_y + 72),
+                            radius=14,
+                            fill=(192, 38, 211, 255),
+                        )
+                        d.text((cx, cap_y - 2), cw, font=f_use, fill=TEXT_MAIN)
+                    else:
+                        d.text((cx, cap_y + 2), cw, font=f_use, fill=TEXT_MAIN)
                     cx += w_px + 22
 
             # Watermark handle

@@ -69,6 +69,9 @@ jobs:
           GEMINI_IMAGE_MODEL: ${{ secrets.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image' }}
           TTS_VOICE: ${{ secrets.TTS_VOICE || 'en-IN-PrabhatNeural' }}
           TTS_RATE: ${{ secrets.TTS_RATE || '+8%' }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          ELEVENLABS_MODEL: ${{ secrets.ELEVENLABS_MODEL || 'eleven_multilingual_v2' }}
           CREATOR_NAME: ${{ secrets.CREATOR_NAME || 'AIR 63' }}
           CREATOR_TAG: ${{ secrets.CREATOR_TAG || 'AIR 63 • GATE CSE' }}
           CHANNEL_HANDLE: ${{ secrets.CHANNEL_HANDLE || '@gatecse_air63' }}
