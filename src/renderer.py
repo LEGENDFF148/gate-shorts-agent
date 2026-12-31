@@ -487,6 +487,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
     cmd = [
         ffmpeg,
         "-y",
+        "-loglevel", "error",
         "-f", "rawvideo",
         "-pix_fmt", "rgba",
         "-s", f"{W}x{H}",
@@ -511,7 +512,9 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
         str(out_mp4),
     ]
 
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    stderr_log = out_mp4.parent / "ffmpeg_stderr.log"
+    err_fh = open(stderr_log, "wb")
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_fh)
     assert proc.stdin is not None
 
     try:
@@ -753,12 +756,15 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             proc.stdin.write(frame.tobytes())
 
         proc.stdin.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
         rc = proc.wait()
+        err_fh.close()
+        stderr = stderr_log.read_text(encoding="utf-8", errors="replace") if stderr_log.exists() else ""
         if rc != 0:
             raise RuntimeError(f"FFmpeg failed (code {rc}):\n{stderr[-1200:]}")
     finally:
         if proc.stdin and not proc.stdin.closed:
             proc.stdin.close()
+        if not err_fh.closed:
+            err_fh.close()
 
     return out_mp4
