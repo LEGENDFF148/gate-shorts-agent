@@ -470,8 +470,11 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
     f_pill = _load_font(36, bold=True)
     f_diag = _load_font(26, bold=True)
     f_cta = _load_font(46, bold=True)
-    f_cap = _load_caption_font(58)
-    f_cap_pop = _load_caption_font(68)
+    f_cap_sizes = {
+        1.0: (_load_caption_font(58), _load_caption_font(68), 28),
+        0.86: (_load_caption_font(50), _load_caption_font(58), 24),
+        0.74: (_load_caption_font(43), _load_caption_font(50), 20),
+    }
 
     creator_tag = os.getenv("CREATOR_TAG", "AIR 63 • GATE CSE").strip() or "AIR 63 • GATE CSE"
     header_text = f"{creator_tag}  •  {series_label}" if series_label else creator_tag
@@ -707,29 +710,37 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                     frame = zoomed.crop((ox, oy, ox + W, oy + H))
                     d = ImageDraw.Draw(frame)
 
-            # Borderless flashy viral floating captions (Devanagari + English crisp!)
+            # Borderless flashy viral floating captions (auto-fits width so words NEVER clip!)
             chunk_words, active_i = _current_caption_chunk(words, t, window=3)
             if chunk_words and not is_poster_frame:
                 cap_y = 1280
-                total_w = 0
-                metrics = []
-                for wi, cw in enumerate(chunk_words):
-                    is_active = wi == active_i
-                    f_use = f_cap_pop if is_active else f_cap
-                    text_show = cw.upper() if is_active else cw
-                    cbx = d.textbbox((0, 0), text_show, font=f_use)
-                    w_px = cbx[2] - cbx[0]
-                    metrics.append((text_show, w_px, f_use, is_active))
-                    total_w += w_px + 30
-                total_w -= 30
-                cx = (W - total_w) // 2
+                max_cap_w = W - 96
+                scale_cap = 1.0
+                for try_scale in (1.0, 0.86, 0.74):
+                    f_base_try, f_pop_try, gap_try = f_cap_sizes[try_scale]
+                    total_w = 0
+                    metrics = []
+                    for wi, cw in enumerate(chunk_words):
+                        is_active = wi == active_i
+                        f_use = f_pop_try if is_active else f_base_try
+                        text_show = cw.upper() if is_active else cw
+                        cbx = d.textbbox((0, 0), text_show, font=f_use)
+                        w_px = cbx[2] - cbx[0]
+                        metrics.append((text_show, w_px, f_use, is_active))
+                        total_w += w_px + gap_try
+                    total_w -= gap_try
+                    scale_cap = try_scale
+                    if total_w <= max_cap_w:
+                        break
+
+                cx = max(48, (W - total_w) // 2)
                 pill_colors = [(192, 38, 211, 255), (250, 204, 21, 255), (14, 165, 233, 255), (249, 115, 22, 255)]
                 active_pill = pill_colors[sc_idx % len(pill_colors)]
                 for text_show, w_px, f_use, is_active in metrics:
                     if is_active:
-                        pad_x, pad_y = 16, 8
+                        pad_x, pad_y = int(16 * scale_cap), int(8 * scale_cap)
                         d.rounded_rectangle(
-                            (cx - pad_x, cap_y - 10 - pad_y, cx + w_px + pad_x, cap_y + 78),
+                            (cx - pad_x, cap_y - 10 - pad_y, cx + w_px + pad_x, cap_y + int(78 * scale_cap)),
                             radius=18,
                             fill=active_pill,
                         )
@@ -737,7 +748,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                         d.text((cx, cap_y - 10), text_show, font=f_use, fill=txt_color, stroke_width=3, stroke_fill=(10, 14, 28))
                     else:
                         d.text((cx, cap_y + 4), text_show, font=f_use, fill=TEXT_MAIN, stroke_width=5, stroke_fill=(8, 12, 24))
-                    cx += w_px + 30
+                    cx += w_px + gap_try
 
             # Live animated audio visualizer bars at bottom
             _draw_audio_bars(d, W // 2, 1740, amp, t, accent, accent2)

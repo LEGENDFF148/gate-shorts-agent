@@ -164,6 +164,7 @@ def _normalize_plan(plan: dict, seed: dict) -> dict:
             "highlight": str(sc.get("highlight", ""))[:80],
             "pose": pose,
             "voiceover": str(sc.get("voiceover", "")).strip(),
+            "voiceover_roman": str(sc.get("voiceover_roman", "")).strip(),
         })
     plan["scenes"] = [s for s in clean_scenes if s["voiceover"]]
     plan["full_voiceover"] = " ".join(s["voiceover"] for s in plan["scenes"])
@@ -430,7 +431,8 @@ Return ONLY valid JSON with this exact schema:
       "bullets": ["Up to 4 short bullet/option strings (max 65 chars each)"],
       "highlight": "Optional glowing pill text (max 38 chars)",
       "pose": "one of: neutral, talking, thinking, pointing, warning, smug",
-      "voiceover": "Natural Devanagari Hindi + English CS terms for this scene (1–2 punchy sentences, NO emojis, NO markdown)"
+      "voiceover": "Natural Devanagari Hindi + English CS terms for this scene (1–2 punchy sentences, NO emojis, NO markdown)",
+      "voiceover_roman": "Exact same spoken sentence written in clean Roman Hinglish for on-screen captions (e.g. 'Ruko! Agar exam mein...')"
     }}
   ]
 }}

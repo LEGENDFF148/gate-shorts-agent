@@ -65,6 +65,75 @@ def _has_devanagari(text: str) -> bool:
     return any("\u0900" <= ch <= "\u097F" for ch in text)
 
 
+_DEVA_CONSONANTS = {
+    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "ng",
+    "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "ny",
+    "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n",
+    "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+    "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m",
+    "य": "y", "र": "r", "ल": "l", "व": "v", "श": "sh",
+    "ष": "sh", "स": "s", "ह": "h", "ळ": "l",
+    "क़": "q", "ख़": "kh", "ग़": "gh", "ज़": "z", "ड़": "d", "ढ़": "dh", "फ़": "f",
+}
+_DEVA_VOWELS = {
+    "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo",
+    "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au",
+}
+_DEVA_MATRAS = {
+    "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo",
+    "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au",
+    "ं": "n", "ँ": "n", "ः": "h", "्": "",
+}
+_DEVA_DIGITS = {"०": "0", "१": "1", "२": "2", "३": "3", "४": "4", "५": "5", "६": "6", "७": "7", "८": "8", "९": "9"}
+
+
+def devanagari_to_roman(text: str) -> str:
+    """Convert Devanagari words to clean Roman Hinglish for crisp Pillow captions (no libraqm needed)."""
+    if not _has_devanagari(text):
+        return text
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        # Handle nukta combinations like ज़, फ़, ड़
+        if i + 1 < n and text[i + 1] == "\u093C" and (ch + "\u093C") in _DEVA_CONSONANTS:
+            cons = _DEVA_CONSONANTS[ch + "\u093C"]
+            i += 2
+            if i < n and text[i] in _DEVA_MATRAS:
+                out.append(cons + _DEVA_MATRAS[text[i]])
+                i += 1
+            else:
+                out.append(cons + ("a" if i < n and text[i] in _DEVA_CONSONANTS else ""))
+            continue
+        if ch in _DEVA_CONSONANTS:
+            cons = _DEVA_CONSONANTS[ch]
+            i += 1
+            if i < n and text[i] in _DEVA_MATRAS:
+                out.append(cons + _DEVA_MATRAS[text[i]])
+                i += 1
+            elif i < n and (text[i] in _DEVA_CONSONANTS or text[i] in _DEVA_VOWELS):
+                out.append(cons + "a")
+            else:
+                out.append(cons)
+        elif ch in _DEVA_VOWELS:
+            out.append(_DEVA_VOWELS[ch])
+            i += 1
+        elif ch in _DEVA_MATRAS:
+            out.append(_DEVA_MATRAS[ch])
+            i += 1
+        elif ch in _DEVA_DIGITS:
+            out.append(_DEVA_DIGITS[ch])
+            i += 1
+        elif ch == "।":
+            out.append(".")
+            i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 async def _synth_segment(
     text: str,
     out_path: Path,
@@ -193,14 +262,18 @@ def synthesize_scenes(scenes: list[dict], work_dir: Path, fps: int = 30) -> dict
             words = asyncio.run(_synth_segment(sc["voiceover"], seg_mp3, voice, sc_rate, sc_pitch))
         dur, env = _audio_envelope(seg_mp3, fps=fps)
 
-        # Fallback evenly spaced word timings if WordBoundary isn't emitted
-        if not words:
-            tokens = sc["voiceover"].split()
-            step = dur / max(1, len(tokens))
+        # Prefer clean Roman Hinglish captions (no broken Devanagari shaping in Pillow)
+        cap_text = (sc.get("voiceover_roman") or "").strip() or devanagari_to_roman(sc["voiceover"])
+        cap_tokens = cap_text.split()
+        if not words or sc.get("voiceover_roman"):
+            step = dur / max(1, len(cap_tokens))
             words = [
                 {"word": tok, "start": j * step, "end": (j + 1) * step}
-                for j, tok in enumerate(tokens)
+                for j, tok in enumerate(cap_tokens)
             ]
+        else:
+            for w in words:
+                w["word"] = devanagari_to_roman(w["word"])
 
         for w in words:
             all_words.append({
