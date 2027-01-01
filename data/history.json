@@ -15,16 +15,26 @@
       "mode": "pyq",
       "yt_url": "https://www.youtube.com/shorts/jY8d0zsbxfM",
       "ig_url": "https://www.instagram.com/reel/Dhnd-zSt1oO/"
+    },
+    {
+      "timestamp_utc": "2027-01-01T02:04:17.045096+00:00",
+      "title": "Belady's Anomaly GATE CSE Trap | AIR 63 PYQ #2",
+      "subject": "Operating Systems",
+      "mode": "pyq",
+      "yt_url": "https://www.youtube.com/shorts/GCkUZvj66nE",
+      "ig_url": "https://www.instagram.com/reel/Dhor3-bNNtT/"
     }
   ],
   "used_pyq_ids": [
-    "dm_planar_01"
+    "dm_planar_01",
+    "os_belady_01"
   ],
   "used_topics": [
     "Data Structures::Stacks & Queues (Infix to Postfix, minimum queues/stacks)"
   ],
   "used_strategies": [],
   "used_titles": [
-    "discrete math planar graph pyq trick | gate cse air 63"
+    "discrete math planar graph pyq trick | gate cse air 63",
+    "belady's anomaly gate cse trap | air 63 pyq #2"
   ]
 }
