@@ -23,6 +23,14 @@
       "mode": "pyq",
       "yt_url": "https://www.youtube.com/shorts/GCkUZvj66nE",
       "ig_url": "https://www.instagram.com/reel/Dhor3-bNNtT/"
+    },
+    {
+      "timestamp_utc": "2027-01-01T08:03:29.037039+00:00",
+      "title": "Posets & Lattices GATE Trap! AIR 63 Formula Card",
+      "subject": "Discrete Mathematics",
+      "mode": "concept",
+      "yt_url": "https://www.youtube.com/shorts/ZarMHeG21FQ",
+      "ig_url": "https://www.instagram.com/reel/DhpU_KBheGP/"
     }
   ],
   "used_pyq_ids": [
@@ -30,11 +38,13 @@
     "os_belady_01"
   ],
   "used_topics": [
-    "Data Structures::Stacks & Queues (Infix to Postfix, minimum queues/stacks)"
+    "Data Structures::Stacks & Queues (Infix to Postfix, minimum queues/stacks)",
+    "Discrete Mathematics::Posets & Lattices (Hasse diagram, maximal vs greatest)"
   ],
   "used_strategies": [],
   "used_titles": [
     "discrete math planar graph pyq trick | gate cse air 63",
-    "belady's anomaly gate cse trap | air 63 pyq #2"
+    "belady's anomaly gate cse trap | air 63 pyq #2",
+    "posets & lattices gate trap! air 63 formula card"
   ]
 }
