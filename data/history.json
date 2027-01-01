@@ -31,6 +31,14 @@
       "mode": "concept",
       "yt_url": "https://www.youtube.com/shorts/ZarMHeG21FQ",
       "ig_url": "https://www.instagram.com/reel/DhpU_KBheGP/"
+    },
+    {
+      "timestamp_utc": "2027-01-01T14:04:07.228933+00:00",
+      "title": "Tough 2-Mark GATE CSE Question? Do This! | AIR 63 Strategy",
+      "subject": "Strategy",
+      "mode": "strategy",
+      "yt_url": "https://www.youtube.com/shorts/gdbSUjNnRAk",
+      "ig_url": "https://www.instagram.com/reel/Dhp-ORjJNJW/"
     }
   ],
   "used_pyq_ids": [
@@ -41,10 +49,13 @@
     "Data Structures::Stacks & Queues (Infix to Postfix, minimum queues/stacks)",
     "Discrete Mathematics::Posets & Lattices (Hasse diagram, maximal vs greatest)"
   ],
-  "used_strategies": [],
+  "used_strategies": [
+    "How to handle a tough 2-mark question in under 2 minutes without panic"
+  ],
   "used_titles": [
     "discrete math planar graph pyq trick | gate cse air 63",
     "belady's anomaly gate cse trap | air 63 pyq #2",
-    "posets & lattices gate trap! air 63 formula card"
+    "posets & lattices gate trap! air 63 formula card",
+    "tough 2-mark gate cse question? do this! | air 63 strategy"
   ]
 }
