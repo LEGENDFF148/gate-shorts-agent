@@ -77,11 +77,11 @@ _DEVA_CONSONANTS = {
 }
 _DEVA_VOWELS = {
     "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo",
-    "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au",
+    "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o", "ऍ": "e",
 }
 _DEVA_MATRAS = {
     "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo",
-    "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au",
+    "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e",
     "ं": "n", "ँ": "n", "ः": "h", "्": "",
 }
 _DEVA_DIGITS = {"०": "0", "१": "1", "२": "2", "३": "3", "४": "4", "५": "5", "६": "6", "७": "7", "८": "8", "९": "9"}
@@ -96,6 +96,21 @@ def devanagari_to_roman(text: str) -> str:
     n = len(text)
     while i < n:
         ch = text[i]
+        # Handle common conjuncts: क्ष, त्र, ज्ञ, श्र
+        if i + 2 < n and text[i + 1] == "्":
+            pair = text[i] + text[i + 1] + text[i + 2]
+            conj_map = {"क्ष": "ksh", "त्र": "tr", "ज्ञ": "gy", "श्र": "shr"}
+            if pair in conj_map:
+                cons = conj_map[pair]
+                i += 3
+                if i < n and text[i] in _DEVA_MATRAS:
+                    out.append(cons + _DEVA_MATRAS[text[i]])
+                    i += 1
+                elif i < n and text[i] in _DEVA_CONSONANTS:
+                    out.append(cons + "a")
+                else:
+                    out.append(cons)
+                continue
         # Handle nukta combinations like ज़, फ़, ड़
         if i + 1 < n and text[i + 1] == "\u093C" and (ch + "\u093C") in _DEVA_CONSONANTS:
             cons = _DEVA_CONSONANTS[ch + "\u093C"]

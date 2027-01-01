@@ -117,12 +117,14 @@ def _load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
 
 
 def _load_caption_font(size: int) -> ImageFont.FreeTypeFont:
-    """Full Devanagari + Latin font coverage for crisp Hinglish captions."""
+    """Latin-safe bold font for crisp Roman Hinglish captions (never use Devanagari-only font!)."""
     candidates = [
-        Path("/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf"),
+        FONT_DIR / "Inter-Bold.ttf",
         Path("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"),
-        Path("C:/Windows/Fonts/NirmalaB.ttf"),
-        Path("C:/Windows/Fonts/mangalb.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+        Path("C:/Windows/Fonts/segoeuib.ttf"),
+        Path("C:/Windows/Fonts/arialbd.ttf"),
     ]
     for p in candidates:
         if p.exists():
