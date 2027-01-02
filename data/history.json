@@ -39,11 +39,20 @@
       "mode": "strategy",
       "yt_url": "https://www.youtube.com/shorts/gdbSUjNnRAk",
       "ig_url": "https://www.instagram.com/reel/Dhp-ORjJNJW/"
+    },
+    {
+      "timestamp_utc": "2027-01-02T02:03:30.597923+00:00",
+      "title": "CFL Closure Properties GATE Trap! 1-MIN PYQ #3",
+      "subject": "Theory of Computation",
+      "mode": "pyq",
+      "yt_url": "https://www.youtube.com/shorts/mZVhYsVTe3M",
+      "ig_url": "https://www.instagram.com/reel/DhrQldASOR2/"
     }
   ],
   "used_pyq_ids": [
     "dm_planar_01",
-    "os_belady_01"
+    "os_belady_01",
+    "toc_closure_01"
   ],
   "used_topics": [
     "Data Structures::Stacks & Queues (Infix to Postfix, minimum queues/stacks)",
@@ -56,6 +65,7 @@
     "discrete math planar graph pyq trick | gate cse air 63",
     "belady's anomaly gate cse trap | air 63 pyq #2",
     "posets & lattices gate trap! air 63 formula card",
-    "tough 2-mark gate cse question? do this! | air 63 strategy"
+    "tough 2-mark gate cse question? do this! | air 63 strategy",
+    "cfl closure properties gate trap! 1-min pyq #3"
   ]
 }
