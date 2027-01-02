@@ -6,6 +6,7 @@ output/
 venv/
 *.mp4
 *.mp3
+!assets/music/*_KevinMacLeod.mp3
 *.wav
 *.vtt
 token.json
