@@ -47,6 +47,14 @@
       "mode": "pyq",
       "yt_url": "https://www.youtube.com/shorts/mZVhYsVTe3M",
       "ig_url": "https://www.instagram.com/reel/DhrQldASOR2/"
+    },
+    {
+      "timestamp_utc": "2027-01-02T08:04:38.655026+00:00",
+      "title": "Compiler Design FIRST & FOLLOW GATE Trap! AIR 63 Formula Card",
+      "subject": "Compiler Design",
+      "mode": "concept",
+      "yt_url": "https://www.youtube.com/shorts/BKQy2dQVUEg",
+      "ig_url": "https://www.instagram.com/reel/Dhr566YqCsK/"
     }
   ],
   "used_pyq_ids": [
@@ -56,7 +64,8 @@
   ],
   "used_topics": [
     "Data Structures::Stacks & Queues (Infix to Postfix, minimum queues/stacks)",
-    "Discrete Mathematics::Posets & Lattices (Hasse diagram, maximal vs greatest)"
+    "Discrete Mathematics::Posets & Lattices (Hasse diagram, maximal vs greatest)",
+    "Compiler Design::FIRST & FOLLOW sets (Left recursion & left factoring)"
   ],
   "used_strategies": [
     "How to handle a tough 2-mark question in under 2 minutes without panic"
@@ -66,6 +75,7 @@
     "belady's anomaly gate cse trap | air 63 pyq #2",
     "posets & lattices gate trap! air 63 formula card",
     "tough 2-mark gate cse question? do this! | air 63 strategy",
-    "cfl closure properties gate trap! 1-min pyq #3"
+    "cfl closure properties gate trap! 1-min pyq #3",
+    "compiler design first & follow gate trap! air 63 formula card"
   ]
 }
