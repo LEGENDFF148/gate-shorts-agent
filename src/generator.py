@@ -422,29 +422,32 @@ Return ONLY valid JSON with this exact schema:
   "tags": ["GATE CSE", "short tag 2", "short tag 3", "short tag 4", "Shorts"],
   "subject": "Subject name or Strategy",
   "pinned_comment": "A crisp 2-line pinned comment with the key formula/rule + 1 bonus practice question to drive comments",
-  "scenes": [
+    "scenes": [
     {{
-      "kind": "hook|question|concept|answer|cta",
+      "kind": "hook|question|concept|deep_dive|trap_check|answer|cta",
       "badge": "SHORT UPPERCASE LABEL (max 24 chars)",
       "heading": "Punchy on-screen headline (max 55 chars, clean newline OK)",
-      "body": "Optional 1-sentence supporting line (max 120 chars)",
-      "bullets": ["Up to 4 short bullet/option strings (max 65 chars each)"],
+      "body": "Clear explanatory line (max 150 chars)",
+      "bullets": ["Up to 4 short step-by-step / option / takeaway strings (max 65 chars each)"],
       "highlight": "Optional glowing pill text (max 38 chars)",
       "pose": "one of: neutral, talking, thinking, pointing, warning, smug",
-      "voiceover": "Natural Devanagari Hindi + English CS terms for this scene (1–2 punchy sentences, NO emojis, NO markdown)",
+      "voiceover": "Natural Devanagari Hindi + English CS terms for this scene (2 crisp teaching sentences, NO emojis, NO markdown)",
       "voiceover_roman": "Exact same spoken sentence written in clean Roman Hinglish for on-screen captions (e.g. 'Ruko! Agar exam mein...')"
     }}
   ]
 }}
 
 RULES:
-- Series label for this video is: {seed.get("series_label", "GATE CSE")} (feel free to weave it into the hook/badge!).
-- Total scenes: 4 scenes (hook -> question/concept -> answer/insight -> cta).
-- Scene 1 (hook) MUST start with a sharp pattern-interrupt opener ("रुको!", "92% students ये गलती करते हैं!", "2 marks free में चाहिए?") and a bold badge like "92% MISS THIS" or "-2.66 MARKS TRAP".
-- On `question` scenes, explicitly invite viewers to comment **A / B / C / D** before the timer ends.
-- Scene 4 (cta) should use a seamless loop ending that feeds naturally back into Scene 1 (e.g. ending softly with "और यही वजह है..." or asking them to save + tag a friend).
-- Keep sentences short, energetic, punchy, and conversational — like talking directly to a friend prepping for GATE.
-- Total spoken words across all voiceovers: 85–120 words (~34–46 seconds).
+- Series label for this video is: {seed.get("series_label", "GATE CSE")} (weave it into the hook/badge!).
+- Total scenes: **5 to 6 scenes** so the explanation is genuinely DETAILED & complete (NOT rushed!):
+  1. `hook` — Sharp pattern-interrupt opener ("रुको!", "92% students ये गलती करते हैं!", "2 marks free में चाहिए?") + bold stakes badge ("92% MISS THIS" / "-2.66 MARKS TRAP").
+  2. `question` or `concept` — Exact GATE question (invite viewers to comment A/B/C/D!) OR core formula/definition.
+  3. `deep_dive` — **Step-by-step intuition & WHY it works** with a concrete mini-example or calculation (so students genuinely UNDERSTAND instead of memorizing!).
+  4. `trap_check` — The #1 silly mistake students make on this exact topic in the exam hall.
+  5. `answer` — Clean, screenshot-worthy final answer / rule / formula card.
+  6. `cta` — **GIVE REAL VALUE so viewers follow & become regulars:** promise a concrete benefit (e.g., "Follow for 1 daily GATE formula card + PYQ breakdown by AIR 63", "Comment 'NOTES' for the revision checklist", or "Save this for your last-week revision!").
+- Keep sentences energetic, friendly, crystal-clear, and accurate — like a topper friend tutoring you personally.
+- Total spoken words across all voiceovers: 110–155 words (~44–56 seconds, stays cleanly under 60s!).
 - Keep all math, complexities, formulas, and answer keys 100% technically accurate for GATE CSE.
 - Write formulas in clean ASCII (like O(n), Tt >= 2*Tp, V-E+F=2) so fonts render crisply.
 - Do NOT include markdown symbols like ** or ` inside voiceover or headings.

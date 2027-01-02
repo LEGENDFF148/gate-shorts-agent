@@ -53,11 +53,13 @@ def _audio_envelope(mp3_path: Path, fps: int = 30) -> tuple[float, list[float]]:
 EMOTION_PROFILES: dict[str, tuple[str, str]] = {
     "hook": ("+10%", "+6Hz"),       # Punchy, scroll-stopping excitement
     "question": ("+1%", "+4Hz"),    # Slightly slower & curious so viewers think
-    "concept": ("+4%", "+0Hz"),     # Clear, confident teaching tone
+    "concept": ("+3%", "+0Hz"),     # Clear, confident teaching tone
+    "deep_dive": ("+2%", "-1Hz"),   # Calm, thorough step-by-step explanation
     "trap": ("+8%", "-4Hz"),        # Urgent, serious warning tone
+    "trap_check": ("+8%", "-4Hz"),  # Urgent, serious warning tone
     "warning": ("+8%", "-4Hz"),     # Urgent, serious warning tone
-    "answer": ("+6%", "+3Hz"),      # Crisp, satisfying reveal
-    "cta": ("+8%", "+5Hz"),         # Warm, upbeat close
+    "answer": ("+5%", "+3Hz"),      # Crisp, satisfying reveal
+    "cta": ("+7%", "+5Hz"),         # Warm, value-driven close
 }
 
 

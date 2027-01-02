@@ -55,6 +55,20 @@ THEMES: dict[str, dict] = {
         "accent2": (52, 211, 153),     # Mint
         "card": (8, 22, 44, 208),
     },
+    "deep_dive": {
+        "top": (8, 20, 42),
+        "bot": (12, 38, 68),
+        "accent": (96, 165, 250),      # Royal sky blue
+        "accent2": (52, 211, 153),     # Emerald
+        "card": (10, 24, 48, 212),
+    },
+    "trap_check": {
+        "top": (32, 10, 14),
+        "bot": (54, 14, 14),
+        "accent": (251, 146, 60),      # Blaze orange
+        "accent2": (248, 113, 113),    # Coral red
+        "card": (26, 10, 16, 210),
+    },
     "trap": {
         "top": (32, 10, 14),
         "bot": (54, 14, 14),
@@ -544,7 +558,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             enter = 1.0 if is_poster_frame else _ease_out_back(local_t / 0.34)
 
             shake_x = shake_y = 0
-            if not is_poster_frame and kind in ("hook", "trap", "warning") and local_t < 0.24:
+            if not is_poster_frame and kind in ("hook", "trap", "trap_check", "warning") and local_t < 0.24:
                 decay = 1.0 - local_t / 0.24
                 shake_x = int(math.sin(local_t * 95) * 16 * decay)
                 shake_y = int(math.cos(local_t * 82) * 12 * decay)
@@ -631,9 +645,26 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             d.rounded_rectangle((cl + 48, ct + 46, cl + 48 + bw, ct + 110), radius=24, fill=accent + (255,))
             d.text((cl + 80, ct + 59), badge, font=f_badge, fill=(10, 14, 28, 255))
 
-            # Subject tag top-right
-            sb = d.textbbox((0, 0), subject.upper()[:18], font=f_diag)
-            d.text((cr - 48 - (sb[2] - sb[0]), ct + 63), subject.upper()[:18], font=f_diag, fill=accent2 + (245,))
+            # Subject tag + scene chapter dots (e.g. 1 • 2 • 3 • 4 • 5 • 6) top-right
+            n_sc = len(scenes)
+            dot_r = 9
+            dot_gap = 10
+            dots_w = n_sc * (dot_r * 2) + max(0, n_sc - 1) * dot_gap
+            dx0 = cr - 48 - dots_w
+            dy0 = ct + 78
+            for di in range(n_sc):
+                cx_d = dx0 + di * (dot_r * 2 + dot_gap) + dot_r
+                is_done = di <= sc_idx
+                d.ellipse(
+                    (cx_d - dot_r, dy0 - dot_r, cx_d + dot_r, dy0 + dot_r),
+                    fill=accent + (255,) if is_done else (255, 255, 255, 45),
+                )
+            subj_lbl = subject.upper()[:20]
+            sb = d.textbbox((0, 0), subj_lbl, font=f_diag)
+            # Clip subject label cleanly if badge + dots are wide
+            subj_x = dx0 - 22 - (sb[2] - sb[0])
+            if subj_x > cl + 48 + bw + 18:
+                d.text((subj_x, ct + 63), subj_lbl, font=f_diag, fill=accent2 + (245,))
 
             # Subtle divider rule
             d.line([(cl + 48, ct + 130), (cr - 48, ct + 130)], fill=(255, 255, 255, 26), width=2)
@@ -667,6 +698,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                     d.rounded_rectangle((tx, cy, tx + tile_w, cy + 92), radius=24, fill=col + (48,), outline=col + (245,), width=3)
                     lb = d.textbbox((0, 0), label, font=f_pill)
                     d.text((tx + (tile_w - (lb[2] - lb[0])) // 2, cy + 25), label, font=f_pill, fill=col + (255,))
+                cy += 118
             else:
                 for line in _wrap_text(scene["heading"], width=22):
                     d.text((cl + 48, cy), line, font=f_heading, fill=TEXT_MAIN + (255,))
