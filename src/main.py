@@ -53,6 +53,13 @@ def main() -> int:
             print("[4/4] Dry-run complete. Skipping upload and history update.")
             return 0
 
+        # Auto-include CC-BY 4.0 attribution if Kevin MacLeod music is bundled
+        music_dir = ROOT / "assets" / "music"
+        if music_dir.exists() and any("kevinmacleod" in p.name.lower() for p in music_dir.glob("*.mp3")):
+            credit = "\n\nMusic: Kevin MacLeod (incompetech.com) — Licensed under CC BY 4.0."
+            if "incompetech.com" not in plan.get("caption", ""):
+                plan["caption"] = (plan.get("caption", "") + credit)[:2100]
+
         print("[4/4] Publishing to YouTube Shorts & Instagram Reels...")
         yt_url = None
         ig_url = None

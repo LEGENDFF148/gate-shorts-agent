@@ -1,20 +1,16 @@
-"""Faceless Pro Motion-Graphics 1080x1920 (9:16) Renderer for GATE CSE Shorts & Reels.
+"""Studio-Quality Faceless Pro 1080x1920 (9:16) Renderer for GATE CSE Shorts & Reels.
 
-Built for maximum retention & shares (Fireship / ByteByteGo / crisp EdTech style):
-- ZERO repeated static photos — full-screen kinetic typography & animated CS visuals
-- Frame-0 crisp poster layout (sharp thumbnail on Instagram grid & YouTube Shorts)
-- Series numbering pill ('1-MIN PYQ #1', 'FORMULA CARD #2', 'GATE TRAP #3')
-- Subject-matched animated CS mini-diagrams:
-    * COA / Digital Logic -> Tag | Index | Offset cache bit bar
-    * DS / Algorithms     -> Animated Binary Tree / Heap with glowing traversal
-    * Operating Systems   -> Animated FIFO / LRU memory frame queue
-    * DBMS / TOC / DM     -> Animated mini relation / closure table
-    * Computer Networks   -> Animated Sender -> Router -> Receiver packet flow
-    * Hook / CTA          -> Terminal header dots + pulsing signal wave
-- Borderless viral floating captions (Devanagari + Latin font support)
-- Built-in synthesized SFX (bass drop + cut whoosh + MCQ tick-tick countdown!)
-- Procedural chill ambient lo-fi synth bed (if no custom assets/music/*.mp3 exists)
-- Continuous Ken Burns micro-zoom & scene-cut flashes
+Fixes the critical Pillow RGBA bug (ImageDraw.Draw(frame, "RGBA")) so ALL glass cards,
+highlight pills, glowing rings, grid lines, and particles blend cleanly!
+
+Visual upgrades:
+- Dual radial studio spotlight backdrop + cinematic dark edge vignette
+- Layered glassmorphism hero card with soft drop shadow & top specular sheen
+- Crystal-clear glowing highlight pill (text never hidden!)
+- Numbered MCQ option cards with green CHECK highlight on answer reveals
+- Richer labeled CS mini-diagrams (TAG|INDEX|OFFSET, HEAP, FIFO HEAD->, HOST->RTR->DST, TABLE, TERMINAL)
+- Crisp Latin-safe viral captions with thick stroke & glowing active-word pill (auto-scales to fit!)
+- Upgrade audio/video: 48kHz stereo 192k AAC, H.264 CRF 20, +faststart
 """
 from __future__ import annotations
 
@@ -28,7 +24,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 FONT_DIR = ROOT / "assets" / "fonts"
@@ -39,58 +35,58 @@ FPS = 30
 
 THEMES: dict[str, dict] = {
     "hook": {
-        "top": (18, 12, 34),
-        "bot": (44, 18, 56),
-        "accent": (250, 204, 21),      # Electric yellow
+        "top": (18, 10, 38),
+        "bot": (38, 12, 52),
+        "accent": (250, 204, 21),      # Electric gold
         "accent2": (236, 72, 153),     # Hot magenta
-        "card": (16, 12, 30, 232),
+        "card": (14, 12, 28, 205),
     },
     "question": {
-        "top": (10, 14, 34),
-        "bot": (24, 22, 68),
+        "top": (10, 14, 38),
+        "bot": (22, 18, 66),
         "accent": (167, 139, 250),     # Vivid violet
         "accent2": (56, 189, 248),     # Cyan
-        "card": (14, 18, 44, 234),
+        "card": (12, 16, 40, 208),
     },
     "concept": {
-        "top": (6, 18, 32),
-        "bot": (12, 36, 62),
+        "top": (6, 18, 36),
+        "bot": (10, 34, 62),
         "accent": (56, 189, 248),      # Electric cyan
         "accent2": (52, 211, 153),     # Mint
-        "card": (10, 24, 46, 232),
+        "card": (8, 22, 44, 208),
     },
     "trap": {
-        "top": (30, 10, 12),
-        "bot": (58, 18, 14),
+        "top": (32, 10, 14),
+        "bot": (54, 14, 14),
         "accent": (251, 146, 60),      # Blaze orange
         "accent2": (248, 113, 113),    # Coral red
-        "card": (28, 12, 16, 234),
+        "card": (26, 10, 16, 210),
     },
     "warning": {
-        "top": (30, 10, 12),
-        "bot": (58, 18, 14),
+        "top": (32, 10, 14),
+        "bot": (54, 14, 14),
         "accent": (251, 146, 60),
         "accent2": (248, 113, 113),
-        "card": (28, 12, 16, 234),
+        "card": (26, 10, 16, 210),
     },
     "answer": {
-        "top": (6, 22, 20),
-        "bot": (10, 44, 36),
+        "top": (6, 24, 20),
+        "bot": (8, 42, 34),
         "accent": (52, 211, 153),      # Emerald green
         "accent2": (250, 204, 21),     # Gold
-        "card": (8, 30, 26, 234),
+        "card": (8, 28, 24, 210),
     },
     "cta": {
-        "top": (12, 10, 32),
-        "bot": (32, 14, 58),
+        "top": (14, 10, 36),
+        "bot": (34, 12, 56),
         "accent": (236, 72, 153),      # Neon magenta
         "accent2": (56, 189, 248),     # Cyan
-        "card": (16, 14, 40, 234),
+        "card": (14, 12, 36, 208),
     },
 }
 
 TEXT_MAIN = (248, 250, 252)
-TEXT_MUTED = (180, 194, 214)
+TEXT_MUTED = (188, 202, 222)
 
 
 def _get_ffmpeg() -> str:
@@ -105,6 +101,7 @@ def _get_ffmpeg() -> str:
 def _load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     candidates = [
         FONT_DIR / ("Inter-Bold.ttf" if bold else "Inter-Regular.ttf"),
+        Path("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
         Path("C:/Windows/Fonts/segoeuib.ttf" if bold else "C:/Windows/Fonts/segoeui.ttf"),
@@ -117,32 +114,32 @@ def _load_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
 
 
 def _load_caption_font(size: int) -> ImageFont.FreeTypeFont:
-    """Latin-safe bold font for crisp Roman Hinglish captions (never use Devanagari-only font!)."""
-    candidates = [
-        FONT_DIR / "Inter-Bold.ttf",
-        Path("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"),
-        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
-        Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
-        Path("C:/Windows/Fonts/segoeuib.ttf"),
-        Path("C:/Windows/Fonts/arialbd.ttf"),
-    ]
-    for p in candidates:
-        if p.exists():
-            return ImageFont.truetype(str(p), size)
+    """Latin-safe bold font for crisp Roman Hinglish captions."""
     return _load_font(size, bold=True)
 
 
 def _make_theme_bg(theme: dict) -> Image.Image:
-    top, bot = theme["top"], theme["bot"]
-    bg = Image.new("RGBA", (W, H), top + (255,))
-    draw = ImageDraw.Draw(bg)
-    for y in range(0, H, 2):
-        t = y / H
-        r = int(top[0] * (1 - t) + bot[0] * t)
-        g = int(top[1] * (1 - t) + bot[1] * t)
-        b = int(top[2] * (1 - t) + bot[2] * t)
-        draw.line([(0, y), (W, y)], fill=(r, g, b, 255), width=2)
-    return bg
+    """Studio backdrop with dual radial glow spotlights and soft dark vignette."""
+    y = np.linspace(0, 1, H, dtype=np.float32)[:, None]
+    x = np.linspace(-1, 1, W, dtype=np.float32)[None, :]
+    top = np.array(theme["top"], dtype=np.float32)
+    bot = np.array(theme["bot"], dtype=np.float32)
+    acc = np.array(theme["accent"], dtype=np.float32)
+    acc2 = np.array(theme["accent2"], dtype=np.float32)
+
+    rgb = top[None, None, :] * (1 - y[:, :, None]) + bot[None, None, :] * y[:, :, None]
+
+    # Radial glow spotlights
+    spot_hero = np.exp(-((x * 1.15) ** 2 + ((y - 0.34) * 2.1) ** 2) * 1.8)
+    spot_br = np.exp(-(((x - 0.65) * 1.2) ** 2 + ((y - 0.85) * 2.4) ** 2) * 2.4)
+    rgb = rgb + spot_hero[:, :, None] * acc[None, None, :] * 0.14
+    rgb = rgb + spot_br[:, :, None] * acc2[None, None, :] * 0.14
+
+    # Edge vignette
+    dist2 = (x * 0.92) ** 2 + ((y - 0.48) * 1.10) ** 2
+    vig = np.clip(1.0 - dist2 * 0.36, 0.44, 1.0)
+    rgb = np.clip(rgb * vig[:, :, None], 0, 255).astype(np.uint8)
+    return Image.fromarray(rgb, mode="RGB").convert("RGBA")
 
 
 def _make_particles(count: int = 34) -> list[dict]:
@@ -152,8 +149,8 @@ def _make_particles(count: int = 34) -> list[dict]:
             "x": rng.uniform(0, W),
             "y": rng.uniform(0, H),
             "r": rng.uniform(2.5, 8.5),
-            "speed": rng.uniform(35, 110),
-            "alpha": rng.randint(30, 95),
+            "speed": rng.uniform(32, 105),
+            "alpha": rng.randint(28, 92),
         }
         for _ in range(count)
     ]
@@ -196,25 +193,23 @@ def _current_caption_chunk(words: list[dict], t: float, window: int = 3) -> tupl
 def _find_music() -> Path | None:
     if not MUSIC_DIR.exists():
         return None
+    tracks = []
     for ext in ("*.mp3", "*.wav", "*.m4a"):
-        files = list(MUSIC_DIR.glob(ext))
-        if files:
-            return files[0]
-    return None
+        tracks.extend(MUSIC_DIR.glob(ext))
+    if not tracks:
+        return None
+    return random.choice(tracks)
 
 
 def _generate_ambient_bed(duration: float, out_wav: Path) -> Path:
-    """Synthesize a soft royalty-free lo-fi ambient synth pad so TTS never sounds dry."""
-    sr = 24000
+    sr = 48000
     total = max(1, int(duration * sr))
     t = np.linspace(0, duration, total, endpoint=False, dtype=np.float32)
-
-    # Warm minor-9th chord cycle (every 4 seconds)
     chords = [
-        (220.0, 261.63, 329.63, 392.0),  # Am7
-        (174.61, 220.0, 261.63, 329.63), # Fmaj7
-        (196.0, 246.94, 293.66, 392.0),  # G6
-        (164.81, 196.0, 246.94, 329.63), # Em7
+        (220.0, 261.63, 329.63, 392.0),
+        (174.61, 220.0, 261.63, 329.63),
+        (196.0, 246.94, 293.66, 392.0),
+        (164.81, 196.0, 246.94, 329.63),
     ]
     buf = np.zeros(total, dtype=np.float32)
     chord_len = int(4.0 * sr)
@@ -224,17 +219,10 @@ def _generate_ambient_bed(duration: float, out_wav: Path) -> Path:
         idx = (start // chord_len) % len(chords)
         seg_t = t[start:end]
         env = np.maximum(0.0, np.sin(np.pi * np.linspace(0, 1, n, dtype=np.float32))) ** 0.45
-        sig = np.zeros(n, dtype=np.float32)
-        for f in chords[idx]:
-            sig += np.sin(2 * np.pi * f * seg_t) * 0.22
-        # Soft lo-fi pulse
-        pulse = 0.72 + 0.28 * np.sin(2 * np.pi * 1.6 * seg_t)
-        buf[start:end] = sig * env * pulse
-
-    # Subtle sub-bass heartbeat at 1.6 Hz
+        sig = sum(np.sin(2 * np.pi * f * seg_t) * 0.22 for f in chords[idx])
+        buf[start:end] = sig * env * (0.72 + 0.28 * np.sin(2 * np.pi * 1.6 * seg_t))
     sub = np.sin(2 * np.pi * 65.4 * t) * (np.maximum(0.0, np.sin(2 * np.pi * 1.6 * t)) ** 6) * 0.22
-    buf = np.nan_to_num(buf, nan=0.0, posinf=0.9, neginf=-0.9)
-    buf = np.clip((buf + sub) * 0.55, -0.9, 0.9)
+    buf = np.clip(np.nan_to_num((buf + sub) * 0.55, nan=0.0), -0.9, 0.9)
     pcm = (buf * 32767).astype(np.int16)
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(1)
@@ -245,25 +233,20 @@ def _generate_ambient_bed(duration: float, out_wav: Path) -> Path:
 
 
 def _generate_sfx_track(duration: float, timings: list[dict], scenes: list[dict], out_wav: Path) -> Path:
-    """Synthesize bass drops, cut whooshes, AND MCQ tick-tick countdown SFX."""
-    sr = 24000
+    sr = 48000
     total = max(1, int(duration * sr))
     buf = np.zeros(total, dtype=np.float32)
-
     for st in timings:
         idx = st["index"]
         pos = int(st["start"] * sr)
         if pos >= total:
             continue
         if idx == 0:
-            # Scroll-stop bass drop on hook
             n = min(int(0.36 * sr), total - pos)
             t = np.linspace(0, n / sr, n, endpoint=False)
             freq = np.linspace(210, 52, n)
-            sig = np.sin(2 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 8.5) * 0.48
-            buf[pos : pos + n] += sig
+            buf[pos : pos + n] += np.sin(2 * np.pi * np.cumsum(freq) / sr) * np.exp(-t * 8.5) * 0.48
         else:
-            # Snappy swipe/pop on every cut
             n = min(int(0.20 * sr), total - pos)
             t = np.linspace(0, n / sr, n, endpoint=False)
             noise = np.random.default_rng(idx + 63).uniform(-1, 1, n)
@@ -271,10 +254,8 @@ def _generate_sfx_track(duration: float, timings: list[dict], scenes: list[dict]
             pop = np.sin(2 * np.pi * np.linspace(580, 190, n) * t) * np.exp(-t * 17)
             buf[pos : pos + n] += (noise * env * 0.12 + pop * 0.30)
 
-        # Crisp tick-tick countdown on question scenes!
         if idx < len(scenes) and scenes[idx]["kind"] == "question":
             q_dur = max(1.0, st["duration"])
-            step_s = 0.85
             tick_t = st["start"] + 0.6
             tick_i = 0
             while tick_t < st["end"] - 0.3:
@@ -284,16 +265,15 @@ def _generate_sfx_track(duration: float, timings: list[dict], scenes: list[dict]
                     tt = np.linspace(0, tn / sr, tn, endpoint=False)
                     tf = 1150 if tick_i % 2 == 0 else 880
                     buf[tp : tp + tn] += np.sin(2 * np.pi * tf * tt) * np.exp(-tt * 65) * 0.24
-                tick_t += step_s
+                tick_t += 0.85
                 tick_i += 1
-            # Subtle ding just before reveal
             dp = int((st["start"] + q_dur - 0.22) * sr)
             dn = min(int(0.2 * sr), total - dp)
             if 0 <= dp < total and dn > 0:
                 dt = np.linspace(0, dn / sr, dn, endpoint=False)
                 buf[dp : dp + dn] += np.sin(2 * np.pi * 1320 * dt) * np.exp(-dt * 12) * 0.25
 
-    buf = np.clip(buf, -0.9, 0.9)
+    buf = np.clip(np.nan_to_num(buf, nan=0.0), -0.9, 0.9)
     pcm = (buf * 32767).astype(np.int16)
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(1)
@@ -301,6 +281,14 @@ def _generate_sfx_track(duration: float, timings: list[dict], scenes: list[dict]
         wf.setframerate(sr)
         wf.writeframes(pcm.tobytes())
     return out_wav
+
+
+def _draw_rounded_alpha(frame: Image.Image, xy, radius: int, fill=None, outline=None, width: int = 0) -> None:
+    """True alpha-blended rounded rectangle (works properly on RGBA frames!)."""
+    ov = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov, "RGBA")
+    od.rounded_rectangle(xy, radius=radius, fill=fill, outline=outline, width=width)
+    frame.alpha_composite(ov)
 
 
 def _draw_subject_diagram(
@@ -316,27 +304,28 @@ def _draw_subject_diagram(
     subject: str,
     font: ImageFont.FreeTypeFont,
 ) -> None:
-    """Draw a crisp animated CS diagram matched to the video's subject."""
-    d.rounded_rectangle((x0, y0, x1, y1), radius=26, fill=(8, 12, 24, 210), outline=accent + (125,), width=2)
+    """Subject-matched animated CS mini-diagram with crisp RGBA transparency & labels."""
+    d.rounded_rectangle((x0, y0, x1, y1), radius=26, fill=(8, 12, 24, 185), outline=accent + (130,), width=2)
     cy = (y0 + y1) // 2
     cx = (x0 + x1) // 2
     subj = (subject or "").lower()
 
     if kind in ("hook", "cta"):
         for di, col in enumerate(((248, 113, 113), (250, 204, 21), (52, 211, 153))):
-            d.ellipse((x0 + 28 + di * 28, y0 + 22, x0 + 46 + di * 28, y0 + 40), fill=col)
+            d.ellipse((x0 + 28 + di * 28, y0 + 20, x0 + 46 + di * 28, y0 + 38), fill=col + (245,))
+        d.text((x1 - 150, y0 + 16), "LIVE.PY", font=font, fill=accent2 + (170,))
         pts = []
-        steps = 44
+        steps = 48
         span_w = (x1 - x0) - 80
         for i in range(steps):
             px = x0 + 40 + int(span_w * (i / (steps - 1)))
-            py = cy + 12 + int(math.sin(t * 5.2 + i * 0.42) * 32 * math.sin(math.pi * i / (steps - 1)))
+            py = cy + 16 + int(math.sin(t * 5.2 + i * 0.42) * 32 * math.sin(math.pi * i / (steps - 1)))
             pts.append((px, py))
         if len(pts) > 1:
-            d.line(pts, fill=accent + (235,), width=6)
+            d.line(pts, fill=accent + (95,), width=14)
+            d.line(pts, fill=accent + (245,), width=5)
         return
 
-    # 1. COA / Digital Logic -> Tag | Index | Offset cache/bit bar
     if any(k in subj for k in ("coa", "architecture", "digital", "logic", "cache")):
         parts = [("TAG", 0.42, accent), ("INDEX", 0.31, accent2), ("OFFSET", 0.27, (250, 204, 21))]
         active_idx = int(t * 1.4) % 3
@@ -345,38 +334,36 @@ def _draw_subject_diagram(
         by0, by1 = cy - 38, cy + 38
         for i, (label, frac, col) in enumerate(parts):
             bw = int(total_w * frac) - 8
-            fill_a = 180 if i == active_idx else 48
-            txt_c = (10, 14, 28) if i == active_idx else col
+            is_act = i == active_idx
+            fill_a = 195 if is_act else 42
+            txt_c = (10, 14, 28, 255) if is_act else col + (255,)
             d.rounded_rectangle((bx, by0, bx + bw, by1), radius=14, fill=col + (fill_a,), outline=col + (245,), width=3)
             lb = d.textbbox((0, 0), label, font=font)
-            d.text((bx + (bw - (lb[2] - lb[0])) // 2, by0 + 21), label, font=font, fill=txt_c)
+            d.text((bx + (bw - (lb[2] - lb[0])) // 2, by0 + 22), label, font=font, fill=txt_c)
             bx += bw + 12
         return
 
-    # 2. Data Structures / Algorithms -> Animated Binary Tree / Heap
     if any(k in subj for k in ("data structure", "algorithm", "tree", "heap", "algo")):
         nodes = [
-            (cx, y0 + 44),
-            (cx - 170, cy + 10),
-            (cx + 170, cy + 10),
-            (cx - 260, y1 - 38),
-            (cx - 80, y1 - 38),
-            (cx + 80, y1 - 38),
-            (cx + 260, y1 - 38),
+            (cx, y0 + 44, "1"),
+            (cx - 170, cy + 8, "2"),
+            (cx + 170, cy + 8, "3"),
+            (cx - 260, y1 - 36, "4"),
+            (cx - 80, y1 - 36, "5"),
+            (cx + 80, y1 - 36, "6"),
+            (cx + 260, y1 - 36, "7"),
         ]
-        edges = [(0, 1), (0, 2), (1, 3), (1, 4), (2, 5), (2, 6)]
-        for a, b in edges:
-            d.line([nodes[a], nodes[b]], fill=accent + (135,), width=4)
+        for a, b in ((0, 1), (0, 2), (1, 3), (1, 4), (2, 5), (2, 6)):
+            d.line([(nodes[a][0], nodes[a][1]), (nodes[b][0], nodes[b][1])], fill=accent + (150,), width=4)
         active = int(t * 2.1) % len(nodes)
-        for i, (nx, ny) in enumerate(nodes):
+        for i, (nx, ny, lbl) in enumerate(nodes):
             col = accent2 if i == active else accent
-            r = 24 if i == active else 18
-            d.ellipse((nx - r, ny - r, nx + r, ny + r), fill=(12, 18, 34, 255), outline=col + (255,), width=4)
-            if i == active:
-                d.ellipse((nx - 8, ny - 8, nx + 8, ny + 8), fill=col + (255,))
+            r = 26 if i == active else 21
+            d.ellipse((nx - r, ny - r, nx + r, ny + r), fill=col + (210 if i == active else 45), outline=col + (255,), width=3)
+            lb = d.textbbox((0, 0), lbl, font=font)
+            d.text((nx - (lb[2] - lb[0]) // 2, ny - (lb[3] - lb[1]) // 2 - 2), lbl, font=font, fill=(10, 14, 28, 255) if i == active else TEXT_MAIN + (255,))
         return
 
-    # 3. Operating Systems -> Animated FIFO / LRU Frame Queue
     if any(k in subj for k in ("operating", "os", "scheduling", "paging", "deadlock")):
         labels = ["P1", "P2", "P3", "P4", "P5"]
         slot_w = 104
@@ -391,39 +378,46 @@ def _draw_subject_diagram(
             d.rounded_rectangle(
                 (bx, cy - 36 + y_shift, bx + slot_w, cy + 36 + y_shift),
                 radius=14,
-                fill=col + (165,) if i == active else col + (45,),
+                fill=col + (185,) if i == active else col + (40,),
                 outline=col + (245,),
                 width=3,
             )
             lb = d.textbbox((0, 0), lbl, font=font)
-            d.text((bx + (slot_w - (lb[2] - lb[0])) // 2, cy - 16 + y_shift), lbl, font=font, fill=(10, 14, 28) if i == active else TEXT_MAIN)
+            d.text((bx + (slot_w - (lb[2] - lb[0])) // 2, cy - 15 + y_shift), lbl, font=font, fill=(10, 14, 28, 255) if i == active else TEXT_MAIN + (255,))
         return
 
-    # 4. Computer Networks -> Animated Sender -> Router -> Receiver Packet Flow
     if any(k in subj for k in ("network", "cn", "tcp", "ip", "routing")):
-        pts = [(x0 + 110, cy), (cx, cy), (x1 - 110, cy)]
-        d.line([pts[0], pts[2]], fill=accent + (120,), width=5)
+        pts = [(x0 + 115, cy), (cx, cy), (x1 - 115, cy)]
+        d.line([pts[0], pts[2]], fill=accent + (140,), width=5)
         u = (t * 0.85) % 1.0
         px = pts[0][0] + (pts[2][0] - pts[0][0]) * u
-        d.rounded_rectangle((px - 18, cy - 12, px + 18, cy + 12), radius=6, fill=accent2 + (255,))
+        d.rounded_rectangle((px - 20, cy - 13, px + 20, cy + 13), radius=6, fill=accent2 + (255,))
+        # Return ACK dot
+        u2 = (1.0 - u)
+        px2 = pts[0][0] + (pts[2][0] - pts[0][0]) * u2
+        d.ellipse((px2 - 9, cy + 18, px2 + 9, cy + 36), fill=(250, 204, 21, 220))
         for lbl, (nx, ny) in zip(("HOST", "RTR", "DST"), pts):
-            d.rounded_rectangle((nx - 52, cy - 34, nx + 52, cy + 34), radius=14, fill=(12, 18, 34, 255), outline=accent + (245,), width=3)
+            d.rounded_rectangle((nx - 54, cy - 34, nx + 54, cy + 34), radius=14, fill=(12, 18, 34, 255), outline=accent + (245,), width=3)
             lb = d.textbbox((0, 0), lbl, font=font)
-            d.text((nx - (lb[2] - lb[0]) // 2, cy - 15), lbl, font=font, fill=TEXT_MAIN)
+            d.text((nx - (lb[2] - lb[0]) // 2, cy - 14), lbl, font=font, fill=TEXT_MAIN + (255,))
         return
 
-    # 5. DBMS / TOC / Compiler / Discrete Math -> Mini Truth / Closure Grid
+    # DBMS / TOC / Compiler / Discrete Math mini matrix
     cols, rows = 4, 3
     cell_w = (x1 - x0 - 96) // cols
     cell_h = (y1 - y0 - 44) // rows
     active_r = int(t * 1.5) % rows
+    headers = ("KEY", "VAL", "CHK", "OUT")
     for r in range(rows):
         for c in range(cols):
             rx0 = x0 + 48 + c * cell_w
             ry0 = y0 + 22 + r * cell_h
             col = accent2 if r == active_r else accent
-            fill_a = 95 if r == active_r else 26
-            d.rounded_rectangle((rx0 + 4, ry0 + 3, rx0 + cell_w - 4, ry0 + cell_h - 3), radius=8, fill=col + (fill_a,), outline=col + (175,), width=2)
+            fill_a = 120 if r == 0 else (90 if r == active_r else 28)
+            d.rounded_rectangle((rx0 + 4, ry0 + 3, rx0 + cell_w - 4, ry0 + cell_h - 3), radius=8, fill=col + (fill_a,), outline=col + (185,), width=2)
+            if r == 0:
+                lb = d.textbbox((0, 0), headers[c], font=font)
+                d.text((rx0 + (cell_w - (lb[2] - lb[0])) // 2, ry0 + 7), headers[c], font=font, fill=(10, 14, 28, 255))
 
 
 def _draw_audio_bars(
@@ -435,18 +429,18 @@ def _draw_audio_bars(
     accent: tuple[int, int, int],
     accent2: tuple[int, int, int],
 ) -> None:
-    num_bars = 26
+    num_bars = 28
     bar_w = 14
     gap = 12
     total_w = num_bars * bar_w + (num_bars - 1) * gap
     start_x = center_x - total_w // 2
     for i in range(num_bars):
         dist = abs(i - num_bars / 2) / (num_bars / 2)
-        wave_v = 0.45 + 0.55 * abs(math.sin(t * 8.2 + i * 0.65))
+        wave_v = 0.40 + 0.60 * abs(math.sin(t * 8.2 + i * 0.62))
         h = int(14 + (1.0 - dist * 0.55) * (20 + amp * 115) * wave_v)
         bx = start_x + i * (bar_w + gap)
         col = accent if i % 2 == 0 else accent2
-        d.rounded_rectangle((bx, base_y - h, bx + bar_w, base_y), radius=7, fill=col + (215,))
+        d.rounded_rectangle((bx, base_y - h, bx + bar_w, base_y), radius=7, fill=col + (225,))
 
 
 def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
@@ -469,8 +463,9 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
     f_heading = _load_font(62, bold=True)
     f_body = _load_font(42, bold=False)
     f_bullet = _load_font(40, bold=True)
+    f_bullet_sm = _load_font(33, bold=True)
     f_pill = _load_font(36, bold=True)
-    f_diag = _load_font(26, bold=True)
+    f_diag = _load_font(25, bold=True)
     f_cta = _load_font(46, bold=True)
     f_cap_sizes = {
         1.0: (_load_caption_font(58), _load_caption_font(68), 28),
@@ -494,7 +489,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
         "-y",
         "-loglevel", "error",
         "-f", "rawvideo",
-        "-pix_fmt", "rgba",
+        "-pix_fmt", "rgb24",
         "-s", f"{W}x{H}",
         "-r", str(FPS),
         "-i", "pipe:0",
@@ -503,15 +498,19 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
         "-stream_loop", "-1",
         "-i", str(music),
         "-filter_complex",
-        "[2:a]volume=0.58[sfx];[3:a]volume=0.07[bg];[1:a][sfx][bg]amix=inputs=3:duration=first:dropout_transition=2[aout]",
+        "[2:a]volume=0.58[sfx];[3:a]volume=0.08[bg];[1:a][sfx][bg]amix=inputs=3:duration=first:dropout_transition=2,aformat=sample_rates=48000:channel_layouts=stereo[aout]",
         "-map", "0:v",
         "-map", "[aout]",
         "-c:v", "libx264",
+        "-profile:v", "high",
+        "-level", "4.0",
         "-preset", "veryfast",
-        "-crf", "21",
+        "-crf", "20",
         "-pix_fmt", "yuv420p",
         "-c:a", "aac",
         "-b:a", "192k",
+        "-ar", "48000",
+        "-ac", "2",
         "-shortest",
         "-movflags", "+faststart",
         str(out_mp4),
@@ -541,7 +540,6 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
             accent = theme["accent"]
             accent2 = theme["accent2"]
 
-            # Frame 0 = crisp standalone poster (zero mid-slide blur for IG/YT grid!)
             is_poster_frame = frame_idx == 0
             enter = 1.0 if is_poster_frame else _ease_out_back(local_t / 0.34)
 
@@ -552,9 +550,11 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                 shake_y = int(math.cos(local_t * 82) * 12 * decay)
 
             frame = theme_bgs.get(kind, theme_bgs["concept"]).copy()
-            d = ImageDraw.Draw(frame)
+            # Separate transparent overlay for true alpha blending of grid/particles/rings/glass
+            bg_ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(bg_ov, "RGBA")
 
-            # Kinetic scrolling tech grid
+            # Kinetic scrolling tech grid (soft translucent lines)
             grid_step = 88
             scroll_y = int((t * 52) % grid_step)
             for gx in range(0, W, grid_step):
@@ -570,137 +570,172 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                 col = accent if int(pt["r"]) % 2 == 0 else accent2
                 d.ellipse((px - rr, py - rr, px + rr, py + rr), fill=col + (pt["alpha"],))
 
-            # Pulsing corner rings
-            ring_a = int(42 + amp * 90)
-            d.ellipse((W - 320, -180, W + 280, 420), outline=accent + (ring_a,), width=8)
-            d.ellipse((-260, H - 520, 340, H + 80), outline=accent2 + (ring_a,), width=8)
+            # Subtle pulsing corner glow rings
+            ring_a = int(42 + amp * 85)
+            d.ellipse((W - 320, -180, W + 280, 420), outline=accent + (ring_a,), width=6)
+            d.ellipse((-260, H - 520, 340, H + 80), outline=accent2 + (ring_a,), width=6)
+
+            frame.alpha_composite(bg_ov)
+
+            # Now draw opaque HUD elements via an alpha-composited overlay layer too
+            ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(ov, "RGBA")
 
             # Top progress bar
             prog = min(1.0, t / max(0.1, duration))
-            d.rectangle((0, 0, W, 16), fill=(25, 34, 56, 255))
-            d.rectangle((0, 0, int(W * prog), 16), fill=accent + (255,))
+            d.rectangle((0, 0, W, 14), fill=(255, 255, 255, 32))
+            d.rectangle((0, 0, int(W * prog), 14), fill=accent + (255,))
 
             # Top branding + series episode pill
             hb_top = d.textbbox((0, 0), header_text, font=f_tag)
-            pill_w = min(W - 120, hb_top[2] - hb_top[0] + 68)
+            pill_w = min(W - 120, hb_top[2] - hb_top[0] + 72)
             d.rounded_rectangle(
-                (W // 2 - pill_w // 2, 62, W // 2 + pill_w // 2, 128),
-                radius=33,
-                fill=(10, 14, 28, 236),
+                (W // 2 - pill_w // 2, 60, W // 2 + pill_w // 2, 128),
+                radius=34,
+                fill=(10, 14, 28, 224),
                 outline=accent + (235,),
                 width=3,
             )
-            d.text(((W - (hb_top[2] - hb_top[0])) // 2, 79), header_text, font=f_tag, fill=TEXT_MAIN)
+            d.text(((W - (hb_top[2] - hb_top[0])) // 2, 79), header_text, font=f_tag, fill=TEXT_MAIN + (255,))
 
-            # Main dynamic card bounds
+            # Main layered glassmorphism card
             slide_y = int((1.0 - min(1.0, enter)) * 90)
-            cl = 58 + shake_x
-            cr = W - 58 + shake_x
-            ct = 188 + slide_y + shake_y
-            cb = 1140 + slide_y + shake_y
+            cl = 56 + shake_x
+            cr = W - 56 + shake_x
+            ct = 186 + slide_y + shake_y
+            cb = 1142 + slide_y + shake_y
 
+            # Soft outer glow / drop shadow
+            d.rounded_rectangle((cl - 8, ct + 10, cr + 8, cb + 24), radius=50, fill=(0, 0, 0, 110))
             if amp > 0.22:
                 d.rounded_rectangle(
-                    (cl - 5, ct - 5, cr + 5, cb + 5),
-                    radius=49,
-                    outline=accent2 + (int(50 + amp * 130),),
+                    (cl - 6, ct - 6, cr + 6, cb + 6),
+                    radius=50,
+                    outline=accent2 + (int(55 + amp * 135),),
                     width=4,
                 )
             d.rounded_rectangle((cl, ct, cr, cb), radius=44, fill=theme["card"], outline=accent + (225,), width=4)
+            frame.alpha_composite(ov)
+
+            # Second overlay layer for inner translucent pills, MCQ rows, sheen & text
+            ov2 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(ov2, "RGBA")
+
+            # Top specular glass sheen
+            d.rounded_rectangle((cl + 36, ct + 14, cr - 36, ct + 26), radius=6, fill=(255, 255, 255, 28))
 
             # Scene badge pill
             badge = scene["badge"].upper()
             bb = d.textbbox((0, 0), badge, font=f_badge)
             bw = bb[2] - bb[0] + 64
-            d.rounded_rectangle((cl + 48, ct + 44, cl + 48 + bw, ct + 108), radius=24, fill=accent + (255,))
-            d.text((cl + 80, ct + 57), badge, font=f_badge, fill=(10, 14, 28))
+            d.rounded_rectangle((cl + 48, ct + 46, cl + 48 + bw, ct + 110), radius=24, fill=accent + (255,))
+            d.text((cl + 80, ct + 59), badge, font=f_badge, fill=(10, 14, 28, 255))
 
-            # Subject tag on top-right inside card
+            # Subject tag top-right
             sb = d.textbbox((0, 0), subject.upper()[:18], font=f_diag)
-            d.text((cr - 48 - (sb[2] - sb[0]), ct + 62), subject.upper()[:18], font=f_diag, fill=accent2)
+            d.text((cr - 48 - (sb[2] - sb[0]), ct + 63), subject.upper()[:18], font=f_diag, fill=accent2 + (245,))
 
-            # Scene-specific layout typography
-            cy = ct + 148
+            # Subtle divider rule
+            d.line([(cl + 48, ct + 130), (cr - 48, ct + 130)], fill=(255, 255, 255, 26), width=2)
+
+            # Scene-specific typography
+            cy = ct + 158
             if kind == "hook":
                 for line in _wrap_text(scene["heading"], width=18):
-                    d.text((cl + 48, cy), line, font=f_hook, fill=TEXT_MAIN, stroke_width=2, stroke_fill=(8, 12, 24))
+                    d.text((cl + 50, cy + 4), line, font=f_hook, fill=(0, 0, 0, 150))
+                    d.text((cl + 48, cy), line, font=f_hook, fill=TEXT_MAIN + (255,))
                     cy += 94
                 if scene["body"]:
                     cy += 22
                     for line in _wrap_text(scene["body"], width=32):
-                        d.text((cl + 48, cy), line, font=f_body, fill=TEXT_MUTED)
+                        d.text((cl + 48, cy), line, font=f_body, fill=TEXT_MUTED + (255,))
                         cy += 58
             elif kind == "cta":
                 for line in _wrap_text(scene["heading"], width=21):
-                    d.text((cl + 48, cy), line, font=f_heading, fill=TEXT_MAIN)
+                    d.text((cl + 48, cy), line, font=f_heading, fill=TEXT_MAIN + (255,))
                     cy += 82
                 if scene["body"]:
                     cy += 18
                     for line in _wrap_text(scene["body"], width=32):
-                        d.text((cl + 48, cy), line, font=f_body, fill=TEXT_MUTED)
+                        d.text((cl + 48, cy), line, font=f_body, fill=TEXT_MUTED + (255,))
                         cy += 56
-                cy += 34
+                cy += 38
                 tile_w = (cr - cl - 136) // 3
                 for ti, label in enumerate(("SAVE", "SHARE", "FOLLOW")):
                     tx = cl + 48 + ti * (tile_w + 20)
                     col = accent if ti % 2 == 0 else accent2
-                    d.rounded_rectangle((tx, cy, tx + tile_w, cy + 88), radius=22, fill=col + (45,), outline=col + (240,), width=3)
+                    d.rounded_rectangle((tx, cy, tx + tile_w, cy + 92), radius=24, fill=col + (48,), outline=col + (245,), width=3)
                     lb = d.textbbox((0, 0), label, font=f_pill)
-                    d.text((tx + (tile_w - (lb[2] - lb[0])) // 2, cy + 23), label, font=f_pill, fill=col)
+                    d.text((tx + (tile_w - (lb[2] - lb[0])) // 2, cy + 25), label, font=f_pill, fill=col + (255,))
             else:
                 for line in _wrap_text(scene["heading"], width=22):
-                    d.text((cl + 48, cy), line, font=f_heading, fill=TEXT_MAIN)
+                    d.text((cl + 48, cy), line, font=f_heading, fill=TEXT_MAIN + (255,))
                     cy += 78
                 if scene["body"]:
                     cy += 14
                     for line in _wrap_text(scene["body"], width=34):
-                        d.text((cl + 48, cy), line, font=f_body, fill=TEXT_MUTED)
+                        d.text((cl + 48, cy), line, font=f_body, fill=TEXT_MUTED + (255,))
                         cy += 54
 
                 if scene["bullets"]:
                     cy += 26
                     for bi, bullet in enumerate(scene["bullets"]):
-                        appear_t = 0.20 + bi * 0.24
+                        appear_t = 0.20 + bi * 0.22
                         if not is_poster_frame and local_t < appear_t:
                             continue
-                        b_enter = 1.0 if is_poster_frame else _ease_out_back((local_t - appear_t) / 0.26)
+                        b_enter = 1.0 if is_poster_frame else _ease_out_back((local_t - appear_t) / 0.25)
                         bx = cl + 48 + int((1.0 - min(1.0, b_enter)) * 75)
                         bh = 86
+                        is_ans_row = kind == "answer" and bi == 0
+                        row_col = (52, 211, 153) if is_ans_row else accent
+                        row_fill = (16, 62, 52, 225) if is_ans_row else (28, 36, 58, 195)
                         d.rounded_rectangle(
                             (bx, cy, cr - 48, cy + bh),
                             radius=22,
-                            fill=(24, 34, 58, 245),
-                            outline=accent + (170,),
-                            width=3,
+                            fill=row_fill,
+                            outline=row_col + (225 if is_ans_row else 145,),
+                            width=3 if is_ans_row else 2,
                         )
-                        b_lines = _wrap_text(bullet, width=32)
-                        d.text((bx + 28, cy + 19), b_lines[0], font=f_bullet, fill=TEXT_MAIN)
+                        txt_x = bx + 28
+                        if is_ans_row:
+                            # Crisp vector checkmark badge (no font glyph box ever!)
+                            d.ellipse((bx + 22, cy + 23, bx + 62, cy + 63), fill=(52, 211, 153, 255))
+                            d.line([(bx + 32, cy + 44), (bx + 39, cy + 51), (bx + 53, cy + 35)], fill=(10, 18, 28, 255), width=5)
+                            txt_x = bx + 78
+                        use_f = f_bullet_sm if len(bullet) > 30 else f_bullet
+                        max_tw = (cr - 48) - txt_x - 22
+                        disp = bullet
+                        while disp and d.textbbox((0, 0), disp, font=use_f)[2] > max_tw:
+                            disp = disp[:-1]
+                        d.text((txt_x, cy + (24 if use_f == f_bullet_sm else 20)), disp, font=use_f, fill=TEXT_MAIN + (255,))
                         cy += bh + 18
 
             # Subject-matched animated CS mini-diagram
-            if cy < cb - 270:
-                diag_top = max(cy + 24, cb - 292)
-                diag_bot = cb - 130
+            if cy < cb - 268:
+                diag_top = max(cy + 24, cb - 294)
+                diag_bot = cb - 134
                 if diag_bot - diag_top >= 112:
                     _draw_subject_diagram(d, cl + 48, diag_top, cr - 48, diag_bot, accent, accent2, t, kind, subject, f_diag)
 
-            # Highlight pill
+            # Crystal-clear glowing highlight pill (composited properly via ov2 — text 100% readable!)
             if scene["highlight"]:
-                pill = scene["highlight"]
+                pill = scene["highlight"].upper()
                 pb = d.textbbox((0, 0), pill, font=f_pill)
-                pw = min(W - 180, pb[2] - pb[0] + 80)
+                pw = min(W - 180, pb[2] - pb[0] + 84)
                 px = (W - pw) // 2 + shake_x
                 py = cb - 108
-                d.rounded_rectangle((px, py, px + pw, py + 72), radius=36, fill=accent + (48,), outline=accent + (250,), width=3)
-                d.text(((W - (pb[2] - pb[0])) // 2 + shake_x, py + 15), pill, font=f_pill, fill=accent)
+                d.rounded_rectangle((px, py, px + pw, py + 72), radius=36, fill=(accent[0] // 5, accent[1] // 5, accent[2] // 5, 220), outline=accent + (255,), width=3)
+                d.text(((W - (pb[2] - pb[0])) // 2 + shake_x, py + 15), pill, font=f_pill, fill=accent + (255,))
 
             # Interactive countdown bar on question scenes
             if kind == "question":
                 rem = max(0.0, 1.0 - (local_t / scene_dur))
                 bl, br = cl + 48, cr - 48
                 by = cb - 26
-                d.rounded_rectangle((bl, by, br, by + 14), radius=7, fill=(40, 52, 82, 255))
-                d.rounded_rectangle((bl, by, bl + int((br - bl) * rem), by + 14), radius=7, fill=(250, 204, 21, 255))
+                d.rounded_rectangle((bl, by, br, by + 14), radius=7, fill=(255, 255, 255, 42))
+                d.rounded_rectangle((bl, by, bl + max(10, int((br - bl) * rem)), by + 14), radius=7, fill=(250, 204, 21, 255))
+
+            frame.alpha_composite(ov2)
 
             # Subtle continuous Ken Burns micro-zoom (skip on poster frame 0)
             if not is_poster_frame:
@@ -710,9 +745,12 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                     zoomed = frame.resize((nw, nh), Image.Resampling.BILINEAR)
                     ox, oy = (nw - W) // 2, (nh - H) // 2
                     frame = zoomed.crop((ox, oy, ox + W, oy + H))
-                    d = ImageDraw.Draw(frame)
 
-            # Borderless flashy viral floating captions (auto-fits width so words NEVER clip!)
+            # Draw captions, visualizer & watermark on their own alpha-composited layer
+            ov3 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(ov3, "RGBA")
+
+            # Borderless flashy viral floating captions (auto-fits width cleanly!)
             chunk_words, active_i = _current_caption_chunk(words, t, window=3)
             if chunk_words and not is_poster_frame:
                 cap_y = 1280
@@ -746,19 +784,22 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                             radius=18,
                             fill=active_pill,
                         )
-                        txt_color = (10, 14, 28) if active_pill[0] == 250 else TEXT_MAIN
-                        d.text((cx, cap_y - 10), text_show, font=f_use, fill=txt_color, stroke_width=3, stroke_fill=(10, 14, 28))
+                        txt_color = (10, 14, 28, 255) if active_pill[0] == 250 else TEXT_MAIN + (255,)
+                        d.text((cx, cap_y - 10), text_show, font=f_use, fill=txt_color, stroke_width=2, stroke_fill=(10, 14, 28, 255))
                     else:
-                        d.text((cx, cap_y + 4), text_show, font=f_use, fill=TEXT_MAIN, stroke_width=5, stroke_fill=(8, 12, 24))
+                        d.text((cx + 3, cap_y + 7), text_show, font=f_use, fill=(0, 0, 0, 175))
+                        d.text((cx, cap_y + 4), text_show, font=f_use, fill=TEXT_MAIN + (255,), stroke_width=4, stroke_fill=(8, 12, 24, 255))
                     cx += w_px + gap_try
 
             # Live animated audio visualizer bars at bottom
-            _draw_audio_bars(d, W // 2, 1740, amp, t, accent, accent2)
+            _draw_audio_bars(d, W // 2, 1742, amp, t, accent, accent2)
 
             # Watermark handle
             hb = d.textbbox((0, 0), handle, font=f_cta if kind == "cta" else f_tag)
             hf = f_cta if kind == "cta" else f_tag
-            d.text(((W - (hb[2] - hb[0])) // 2, 1815 if kind != "cta" else 1800), handle, font=hf, fill=accent if kind == "cta" else TEXT_MUTED)
+            d.text(((W - (hb[2] - hb[0])) // 2, 1815 if kind != "cta" else 1800), handle, font=hf, fill=(accent if kind == "cta" else TEXT_MUTED) + (255,))
+
+            frame.alpha_composite(ov3)
 
             # Crisp scene-cut flash
             if sc_idx > 0 and local_t < 0.11:
@@ -766,7 +807,7 @@ def render_video(plan: dict, tts_data: dict, out_mp4: Path) -> Path:
                 flash = Image.new("RGBA", (W, H), accent + (flash_a,))
                 frame = Image.alpha_composite(frame, flash)
 
-            proc.stdin.write(frame.tobytes())
+            proc.stdin.write(frame.convert("RGB").tobytes())
 
         proc.stdin.close()
         rc = proc.wait()
